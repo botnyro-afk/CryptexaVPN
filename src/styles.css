@@ -1466,3 +1466,19 @@ body.ready .app {
   flex: none;
   width: 64px;
 }
+
+.admin-device {
+  display: inline-block;
+  margin: 0 0 6px;
+  padding: 1px 6px;
+  border: 0;
+  border-radius: 6px;
+  background: var(--surface-2);
+  color: var(--muted);
+  font-family: ui-monospace, "Cascadia Mono", Consolas, monospace;
+  font-size: 11px;
+}
+
+.admin-device:hover {
+  color: var(--text);
+}

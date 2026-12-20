@@ -16,12 +16,12 @@ const TICK: Duration = Duration::from_secs(15);
 
 /// Public key used to verify Pro license keys. The private key stays with the
 /// project owner and is never shipped.
-const LICENSE_PUBKEY: &str = "RWRTcJJB0qVzhFi5bPRNXWbt4uajIMlDEAdbcQSQ6WjiTCO/IY/e1bf6";
+const LICENSE_PUBKEY: &str = "RWSzdLpw3V4pHwx1Kssn7AhyjPNYwptWnTBk3ZA2PFZrImpDPZEa0Csf";
 
 /// Public key of the license manager inside the app. Its seed lives outside
 /// the repository (`~/.tauri/cryptexa-admin.key`), so the manager only signs
 /// licenses on the owner's machine.
-const ADMIN_PUBKEY: &str = "6EaCb3bGpa16m9NZUrnTDfzM/XLBXcwKvPLkC08LxHE=";
+const ADMIN_PUBKEY: &str = "o7E8spnoiD8lbU7PHg/0oZdmrT8iTkAjIUuMwZqDf9I=";
 
 #[derive(Clone, Debug, Default, Serialize, Deserialize)]
 #[serde(default, rename_all = "camelCase")]
@@ -401,7 +401,7 @@ mod tests {
     use super::*;
 
     // Issued with `node scripts/issue-license.mjs "Test User"`.
-    const LICENSE: &str = "eyJ2IjoxLCJuYW1lIjoiVGVzdCBVc2VyIn0.dW50cnVzdGVkIGNvbW1lbnQ6IHNpZ25hdHVyZSBmcm9tIHRhdXJpIHNlY3JldCBrZXkKUlVSVGNKSkIwcVZ6aEYrc050a05vYWw4Sy9waUNxdjVuanBPRThWTGNBTDZRa0dwOWJHR002Ui8rT2JEdE1WdHdITHhrREU1QW5weEp0UFdSaW9KbjZDejhrejROZHdsRkFRPQp0cnVzdGVkIGNvbW1lbnQ6IHRpbWVzdGFtcDoxNzk3Nzc5OTc4CWZpbGU6bGljZW5zZS5qc29uCm8zdVpjb0xOejRPVjZSUitFUmU5N0ZtN3BwUW4wYjNxOWNVUmhZM3NCTjRqcllSTHFib2pPNkNDWlJ5dEFoM1MxeWc0bGFBVVFOQjI0Z0tKWjgwZkRnPT0K";
+    const LICENSE: &str = "eyJ2IjoxLCJuYW1lIjoiVGVzdCBVc2VyIn0.dW50cnVzdGVkIGNvbW1lbnQ6IHNpZ25hdHVyZSBmcm9tIHRhdXJpIHNlY3JldCBrZXkKUlVTemRMcHczVjRwSDJscC9FS25hYzRCVE94K1FzaG05eXBWMzdRSXdWUXNIK2VHamV5Z3JqN0JDUGdmQ2lDWENiejl4NW1iNWZwZGQySk41Q3pySStWbGJVVXZCYTBxM0FNPQp0cnVzdGVkIGNvbW1lbnQ6IHRpbWVzdGFtcDoxNzk3ODAwMTg5CWZpbGU6bGljZW5zZS5qc29uCmNMOVNIZ01zYk5WcDRVOTdQVndQVVArK2U4TGJqTEtqY3FsM0JEL0trOHpJbWlrRllwNXpGbm9wYlFYNmo5ay9oOHA5b3hzem90WmdyS05WK2JWd0NnPT0K";
 
     #[test]
     fn accepts_a_valid_license() {
@@ -463,6 +463,7 @@ mod tests {
     #[test]
     fn machine_id_is_a_short_hash() {
         let id = machine_id();
+        println!("machine id: {id}");
         assert!(id.is_empty() || (id.len() == 12 && id.chars().all(|c| c.is_ascii_hexdigit())));
     }
 

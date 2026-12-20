@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.0.7
+
+- Pro section: the redundant progress bar was removed, and the device id is now a button that copies it.
+- All earlier Pro licenses were revoked by rotating the license signing keys. Licenses issued from now on need the new keys.
+
 ## 1.0.6
 
 - The license manager only opens on authorized computers: it checks the machine id against an allowlist in `AUTHORIZED_MACHINES` and shows the device id in the panel. Add a computer's hash to the list to authorize it.

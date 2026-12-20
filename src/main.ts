@@ -124,8 +124,6 @@ const ui = {
   proPill: byId("pro-pill"),
   proTitle: byId("lbl-pro"),
   proValue: byId("val-pro"),
-  proFill: byId("pro-fill"),
-  proLeft: byId("pro-left"),
   proHistory: byId("pro-history"),
   proHint: byId("lbl-pro-hint"),
   proName: byId("pro-name"),
@@ -702,11 +700,6 @@ function renderPro() {
     : pro.remaining === 0
       ? s.proLimitReached
       : format(s.proRemaining, { time: clock(pro.remaining) });
-  const percent = pro.pro ? 100 : Math.round((pro.remaining / Math.max(1, pro.limit)) * 100);
-  ui.proFill.style.width = `${percent}%`;
-  ui.proFill.classList.toggle("full", pro.pro);
-  ui.proLeft.textContent = pro.pro ? "∞" : clock(pro.remaining);
-  ui.proLeft.classList.toggle("over", !pro.pro && pro.remaining === 0);
   const days = (pro.history ?? []).slice(-14);
   ui.proHistory.hidden = days.length === 0;
   ui.proHistory.replaceChildren(
@@ -770,6 +763,7 @@ function renderAdmin() {
   ui.adminTitle.textContent = s.adminTitle;
   ui.adminHint.textContent = s.adminHint;
   ui.adminMachine.textContent = `#${admin.machine}`;
+  ui.adminMachine.title = s.adminCopy;
   ui.adminNoKey.textContent = s.adminNoKey;
   ui.adminNoKey.hidden = admin.canSign;
   ui.adminForm.hidden = !admin.canSign;
@@ -1148,6 +1142,9 @@ function bind() {
     }
   });
   ui.adminName.addEventListener("input", () => ui.adminName.classList.remove("invalid"));
+  ui.adminMachine.addEventListener("click", () => {
+    void navigator.clipboard.writeText(ui.adminMachine.textContent ?? "").then(() => flash(text().copied));
+  });
   ui.checkUpdate.addEventListener("click", async () => {
     checkingUpdate = true;
     updateCheck = null;
