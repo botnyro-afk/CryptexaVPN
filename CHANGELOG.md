@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.0.6
+
+- The license manager only opens on authorized computers: it checks the machine id against an allowlist in `AUTHORIZED_MACHINES` and shows the device id in the panel. Add a computer's hash to the list to authorize it.
+- The machine id is a hash of the operating system's machine identifier, so it does not change when the user name changes.
+
 ## 1.0.5
 
 - Licenses can carry a 6-digit user ID, shown next to the Pro name.

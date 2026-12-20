@@ -117,7 +117,8 @@ The free plan allows 3 hours of connection per day; the counter resets at midnig
 - Create the key pair once and keep the private key secret:
   `npm run tauri signer generate -- -w %USERPROFILE%\.tauri\cryptexa-license.key --ci`
 - Issue a license for a customer:
-  `node scripts/issue-license.mjs "Customer Name"`
+  `node scripts/issue-license.mjs "Customer Name" --days 365`
+- License keys can also be created from inside the app (Settings > Pro > License manager) on an authorized computer. The manager is bound to the computer's machine id (a hash of the OS machine identifier, allowlisted in `AUTHORIZED_MACHINES` in `src-tauri/src/pro.rs`) and needs the signing seed at `~/.tauri/cryptexa-admin.key`.
 
 Keys are checked offline, so like any local check they can be bypassed by patching the binary. They are a convenience gate, not hard DRM.
 

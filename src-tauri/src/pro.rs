@@ -280,7 +280,66 @@ pub struct Issued {
 #[serde(rename_all = "camelCase")]
 pub struct AdminStatus {
     pub can_sign: bool,
+    pub machine: String,
     pub issued: Vec<Issued>,
+}
+
+/// Computers allowed to open the license manager, by full machine hash. Add a
+/// line for every computer that should be able to issue licenses.
+const AUTHORIZED_MACHINES: &[&str] = &["f0a179dad8956174475dfff1aaa55620588f3205027c6daf6a0cd966779c498a"];
+
+#[cfg(windows)]
+fn machine_guid() -> Option<String> {
+    use windows_sys::Win32::System::Registry::{RegGetValueW, HKEY_LOCAL_MACHINE, RRF_RT_REG_SZ};
+
+    fn wide(text: &str) -> Vec<u16> {
+        text.encode_utf16().chain(std::iter::once(0)).collect()
+    }
+
+    let subkey = wide("SOFTWARE\\Microsoft\\Cryptography");
+    let value = wide("MachineGuid");
+    let mut buffer = [0u16; 128];
+    let mut size = std::mem::size_of_val(&buffer) as u32;
+    let code = unsafe {
+        RegGetValueW(
+            HKEY_LOCAL_MACHINE,
+            subkey.as_ptr(),
+            value.as_ptr(),
+            RRF_RT_REG_SZ,
+            std::ptr::null_mut(),
+            buffer.as_mut_ptr().cast(),
+            &mut size,
+        )
+    };
+    if code != 0 {
+        return None;
+    }
+    let len = buffer.iter().position(|&c| c == 0).unwrap_or(buffer.len());
+    Some(String::from_utf16_lossy(&buffer[..len]))
+}
+
+#[cfg(not(windows))]
+fn machine_guid() -> Option<String> {
+    std::fs::read_to_string("/etc/machine-id").ok().map(|text| text.trim().to_string())
+}
+
+fn machine_hash() -> Option<String> {
+    let guid = machine_guid()?;
+    let digest = ring::digest::digest(&ring::digest::SHA256, guid.as_bytes());
+    Some(digest.as_ref().iter().map(|b| format!("{b:02x}")).collect())
+}
+
+/// Short, stable id of this computer, shown in the manager.
+pub fn machine_id() -> String {
+    machine_hash().map(|hash| hash[..12].to_string()).unwrap_or_default()
+}
+
+fn machine_allowed() -> bool {
+    machine_hash().is_some_and(|hash| AUTHORIZED_MACHINES.contains(&hash.as_str()))
+}
+
+pub fn can_sign() -> bool {
+    admin_key_path().is_file() && machine_allowed()
 }
 
 pub fn admin_key_path() -> PathBuf {
@@ -289,10 +348,6 @@ pub fn admin_key_path() -> PathBuf {
         .map(PathBuf::from)
         .unwrap_or_default();
     home.join(".tauri").join("cryptexa-admin.key")
-}
-
-pub fn can_sign() -> bool {
-    admin_key_path().is_file()
 }
 
 fn admin_seed() -> Option<[u8; 32]> {
@@ -402,6 +457,20 @@ mod tests {
             let id = random_id();
             assert_eq!(id.len(), 6);
             assert!(id.chars().all(|c| c.is_ascii_digit()));
+        }
+    }
+
+    #[test]
+    fn machine_id_is_a_short_hash() {
+        let id = machine_id();
+        assert!(id.is_empty() || (id.len() == 12 && id.chars().all(|c| c.is_ascii_hexdigit())));
+    }
+
+    #[test]
+    fn authorized_machines_are_full_hashes() {
+        for machine in AUTHORIZED_MACHINES {
+            assert_eq!(machine.len(), 64);
+            assert!(machine.chars().all(|c| c.is_ascii_hexdigit()));
         }
     }
 

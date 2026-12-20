@@ -94,7 +94,7 @@ pub fn activate_license(key: String, app: AppHandle) -> Result<pro::ProStatus, S
 #[tauri::command]
 pub fn admin_status(app: AppHandle) -> pro::AdminStatus {
     let path = app.path().app_config_dir().map(|dir| dir.join("licenses.json")).unwrap_or_default();
-    pro::AdminStatus { can_sign: pro::can_sign(), issued: pro::ledger(&path) }
+    pro::AdminStatus { can_sign: pro::can_sign(), machine: pro::machine_id(), issued: pro::ledger(&path) }
 }
 
 #[tauri::command]

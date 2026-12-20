@@ -120,6 +120,7 @@ export interface IssuedLicense {
 
 export interface AdminStatus {
   canSign: boolean;
+  machine: string;
   issued: IssuedLicense[];
 }
 

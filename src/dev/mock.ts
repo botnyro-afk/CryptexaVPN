@@ -262,7 +262,7 @@ export function mockBackend(): Backend {
       return pro;
     },
     async adminStatus() {
-      return { canSign: false, issued: [] };
+      return { canSign: false, machine: "000000000000", issued: [] };
     },
     async adminCreateLicense() {
       throw new Error("no_key");

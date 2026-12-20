@@ -133,6 +133,7 @@ const ui = {
   admin: byId("admin"),
   adminTitle: byId("lbl-admin"),
   adminHint: byId("lbl-admin-hint"),
+  adminMachine: byId("admin-machine"),
   adminNoKey: byId("lbl-admin-nokey"),
   adminForm: byId<HTMLFormElement>("admin-form"),
   adminName: byId<HTMLInputElement>("admin-name"),
@@ -768,6 +769,7 @@ function renderAdmin() {
   if (!admin || !visible) return;
   ui.adminTitle.textContent = s.adminTitle;
   ui.adminHint.textContent = s.adminHint;
+  ui.adminMachine.textContent = `#${admin.machine}`;
   ui.adminNoKey.textContent = s.adminNoKey;
   ui.adminNoKey.hidden = admin.canSign;
   ui.adminForm.hidden = !admin.canSign;
