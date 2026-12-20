@@ -1,5 +1,5 @@
 <p align="center">
-  <img src="[src-tauri/icons/128x128.png](https://i.hizliresim.com/tntjzcgz0.png)" width="96" alt="Cryptexa logo" />
+  <img src="https://i.hizliresim.com/tntjzcgz0.png" width="96" alt="Cryptexa logo" />
 </p>
 
 <h1 align="center">Cryptexa</h1>
