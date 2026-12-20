@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.0.3
+
+- macOS and Linux packages are now built by CI and published next to the Windows installer, and `latest.json` covers every platform.
+
 ## 1.0.2
 
 - Purple brand colors that match the logo.
