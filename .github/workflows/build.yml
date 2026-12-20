@@ -72,7 +72,7 @@ jobs:
             const { owner, repo } = context.repo
             const log = require('fs').readFileSync('CHANGELOG.md', 'utf8')
             const section = log.split(/^## /m).find((part) => part.split(String.fromCharCode(10))[0].trim() === version)
-            const body = section ? section.slice(section.indexOf(version) + version.length).trim() : `FreeDPI ${tag}`
+            const body = section ? section.slice(section.indexOf(version) + version.length).trim() : `Cryptexa ${tag}`
             core.setOutput('notes', body)
             const releases = await github.paginate(github.rest.repos.listReleases, { owner, repo })
             const existing = releases.find((r) => r.tag_name === tag)
@@ -85,7 +85,7 @@ jobs:
               repo,
               tag_name: tag,
               target_commitish: context.sha,
-              name: `FreeDPI ${tag}`,
+              name: `Cryptexa ${tag}`,
               body,
               draft: true,
             })
@@ -99,15 +99,15 @@ jobs:
         include:
           - os: windows-latest
             args: --bundles nsis
-            artifact: FreeDPI-windows
+            artifact: Cryptexa-windows
             path: src-tauri/target/release/bundle/nsis/*.exe
           - os: macos-latest
             args: --target universal-apple-darwin --bundles app,dmg
-            artifact: FreeDPI-macos
+            artifact: Cryptexa-macos
             path: src-tauri/target/universal-apple-darwin/release/bundle/dmg/*.dmg
           - os: ubuntu-22.04
             args: --bundles deb,appimage
-            artifact: FreeDPI-linux
+            artifact: Cryptexa-linux
             path: |
               src-tauri/target/release/bundle/deb/*.deb
               src-tauri/target/release/bundle/appimage/*.AppImage
