@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.0.5
+
+- Licenses can carry a 6-digit user ID, shown next to the Pro name.
+- New license manager under Settings > Pro: create time-limited licenses, list the ones issued from this computer, and copy a key with one click. It only signs on a computer that holds the license manager key.
+- The test sites on the main screen show their own icons.
+
 ## 1.0.4
 
 - The excluded sites list shows each site's own icon, fetched from the site and cached.

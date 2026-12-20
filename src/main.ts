@@ -1,6 +1,6 @@
 import { createBackend } from "./api";
 import { format, languages, resolveLanguage, strings } from "./i18n";
-import type { Backend, DiagReport, Language, Preferences, ProStatus, Region, Settings, Snapshot, Status, Trial, TrialProgress, UpdateInfo, WindowsDns } from "./types";
+import type { AdminStatus, Backend, DiagReport, Language, Preferences, ProStatus, Region, Settings, Snapshot, Status, Trial, TrialProgress, UpdateInfo, WindowsDns } from "./types";
 
 const REGIONS: Region[] = ["auto", "turkey", "russia", "iran", "pakistan", "egypt", "vietnam", "other"];
 const WINDOWS_DNS: WindowsDns[] = ["yandex", "cloudflare", "quad9", "adguard", "system"];
@@ -130,6 +130,15 @@ const ui = {
   proHint: byId("lbl-pro-hint"),
   proName: byId("pro-name"),
   proActivate: byId("pro-activate"),
+  admin: byId("admin"),
+  adminTitle: byId("lbl-admin"),
+  adminHint: byId("lbl-admin-hint"),
+  adminNoKey: byId("lbl-admin-nokey"),
+  adminForm: byId<HTMLFormElement>("admin-form"),
+  adminName: byId<HTMLInputElement>("admin-name"),
+  adminDays: byId<HTMLInputElement>("admin-days"),
+  adminCreate: byId<HTMLButtonElement>("btn-admin"),
+  adminList: byId("admin-list"),
   licenseTitle: byId("lbl-license"),
   licenseForm: byId<HTMLFormElement>("license-form"),
   licenseInput: byId<HTMLInputElement>("license-input"),
@@ -412,6 +421,7 @@ let updating = false;
 let updateFailed = false;
 let updateProgress: number | null = null;
 let pro: ProStatus;
+let admin: AdminStatus | null = null;
 let checkingUpdate = false;
 let updateCheck: { kind: "none" | "found" | "failed"; version?: string } | null = null;
 let downloads: number | null = null;
@@ -711,7 +721,9 @@ function renderPro() {
   ui.proActivate.hidden = pro.pro;
   ui.proName.hidden = !pro.pro;
   ui.proName.textContent = pro.pro
-    ? format(s.proActive, { name: pro.name ?? "" }) + (pro.expires ? ` · ${format(s.proExpires, { date: new Date(pro.expires * 1000).toLocaleDateString(language()) })}` : "")
+    ? format(s.proActive, { name: pro.name ?? "" }) +
+      (pro.id ? ` · #${pro.id}` : "") +
+      (pro.expires ? ` · ${format(s.proExpires, { date: new Date(pro.expires * 1000).toLocaleDateString(language()) })}` : "")
     : "";
   ui.licenseTitle.textContent = s.proLicense;
   ui.licenseInput.placeholder = s.proLicensePlaceholder;
@@ -749,11 +761,54 @@ function renderStats() {
   if (downloads !== null) ui.stats.textContent = format(s.downloads, { count: downloads.toLocaleString() });
 }
 
+function renderAdmin() {
+  const s = text();
+  const visible = admin !== null && (admin.canSign || admin.issued.length > 0);
+  ui.admin.hidden = !visible;
+  if (!admin || !visible) return;
+  ui.adminTitle.textContent = s.adminTitle;
+  ui.adminHint.textContent = s.adminHint;
+  ui.adminNoKey.textContent = s.adminNoKey;
+  ui.adminNoKey.hidden = admin.canSign;
+  ui.adminForm.hidden = !admin.canSign;
+  ui.adminName.placeholder = s.adminNamePlaceholder;
+  ui.adminDays.title = s.adminDays;
+  ui.adminCreate.title = s.adminCreate;
+  ui.adminCreate.setAttribute("aria-label", s.adminCreate);
+  ui.adminList.replaceChildren(
+    ...admin.issued
+      .slice()
+      .reverse()
+      .map((entry) => {
+        const row = document.createElement("button");
+        row.type = "button";
+        row.className = "admin-entry";
+        row.title = s.adminCopy;
+        if (entry.expires !== null && entry.expires * 1000 < Date.now()) row.classList.add("expired");
+        const id = document.createElement("span");
+        id.className = "admin-id";
+        id.textContent = entry.id;
+        const name = document.createElement("span");
+        name.className = "admin-name";
+        name.textContent = entry.name;
+        const exp = document.createElement("span");
+        exp.className = "admin-exp";
+        exp.textContent = entry.expires ? new Date(entry.expires * 1000).toLocaleDateString(language()) : "∞";
+        row.append(id, name, exp);
+        row.addEventListener("click", () => {
+          void navigator.clipboard.writeText(entry.key).then(() => flash(s.adminCopied));
+        });
+        return row;
+      }),
+  );
+}
+
 function render() {
   renderSettings();
   renderStatus();
   renderUpdate();
   renderPro();
+  renderAdmin();
   renderUpdates();
   renderStats();
 }
@@ -1072,6 +1127,25 @@ function bind() {
     renderPro();
   });
   ui.licenseInput.addEventListener("input", () => ui.licenseInput.classList.remove("invalid"));
+  ui.adminForm.addEventListener("submit", async (event) => {
+    event.preventDefault();
+    const name = ui.adminName.value.trim();
+    const days = Number(ui.adminDays.value) || 90;
+    if (!name) {
+      ui.adminName.classList.add("invalid");
+      return;
+    }
+    try {
+      await backend.adminCreateLicense(name, days);
+      ui.adminName.value = "";
+      ui.adminName.classList.remove("invalid");
+      admin = await backend.adminStatus();
+      renderAdmin();
+    } catch {
+      flash(text().adminError);
+    }
+  });
+  ui.adminName.addEventListener("input", () => ui.adminName.classList.remove("invalid"));
   ui.checkUpdate.addEventListener("click", async () => {
     checkingUpdate = true;
     updateCheck = null;
@@ -1169,6 +1243,7 @@ async function boot() {
     renderPro();
   });
   backend.onProLimit(() => flash(text().proLimitReached));
+  admin = await backend.adminStatus().catch(() => null);
   void backend
     .downloadCount()
     .then((count) => {

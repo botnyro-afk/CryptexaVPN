@@ -92,6 +92,18 @@ pub fn activate_license(key: String, app: AppHandle) -> Result<pro::ProStatus, S
 }
 
 #[tauri::command]
+pub fn admin_status(app: AppHandle) -> pro::AdminStatus {
+    let path = app.path().app_config_dir().map(|dir| dir.join("licenses.json")).unwrap_or_default();
+    pro::AdminStatus { can_sign: pro::can_sign(), issued: pro::ledger(&path) }
+}
+
+#[tauri::command]
+pub fn admin_create_license(name: String, days: u64, app: AppHandle) -> Result<pro::Issued, String> {
+    let path = app.path().app_config_dir().map_err(|e| e.to_string())?.join("licenses.json");
+    pro::issue(&path, &name, days)
+}
+
+#[tauri::command]
 pub async fn check_update(app: AppHandle) -> Result<Option<updater::Available>, String> {
     updater::check_now(&app).await
 }

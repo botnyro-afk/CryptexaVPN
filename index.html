@@ -101,6 +101,19 @@
                   </button>
                 </form>
               </div>
+              <div id="admin" hidden>
+                <h3 id="lbl-admin"></h3>
+                <p class="hint" id="lbl-admin-hint"></p>
+                <p class="hint" id="lbl-admin-nokey" hidden></p>
+                <form class="add" id="admin-form" autocomplete="off">
+                  <input id="admin-name" type="text" spellcheck="false" />
+                  <input id="admin-days" class="days" type="number" min="1" max="3650" value="90" />
+                  <button class="add-btn" id="btn-admin" type="submit">
+                    <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 6v12M6 12h12" /></svg>
+                  </button>
+                </form>
+                <div class="admin-list" id="admin-list"></div>
+              </div>
             </div>
           </details>
 

@@ -97,6 +97,8 @@ fn main() {
             commands::download_count,
             commands::pro_status,
             commands::activate_license,
+            commands::admin_status,
+            commands::admin_create_license,
             commands::open_discord,
             commands::open_repository,
             commands::open_community,

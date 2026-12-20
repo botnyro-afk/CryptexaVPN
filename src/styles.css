@@ -1412,3 +1412,57 @@ body.ready .app {
   background: var(--surface-2);
   color: var(--text);
 }
+
+.admin-list {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  margin-top: 6px;
+}
+
+.admin-entry {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 8px;
+  border: 0;
+  border-radius: 8px;
+  background: transparent;
+  color: var(--soft);
+  font-size: 12px;
+  text-align: left;
+}
+
+.admin-entry:hover {
+  background: var(--card-hover);
+}
+
+.admin-entry.expired {
+  opacity: 0.45;
+}
+
+.admin-id {
+  padding: 1px 6px;
+  border-radius: 6px;
+  background: var(--green-soft);
+  color: var(--on-text);
+  font-family: ui-monospace, "Cascadia Mono", Consolas, monospace;
+  font-size: 11px;
+}
+
+.admin-name {
+  flex: 1;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.admin-exp {
+  color: var(--muted);
+  font-size: 11px;
+}
+
+.add .days {
+  flex: none;
+  width: 64px;
+}

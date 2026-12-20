@@ -18,6 +18,11 @@ const TICK: Duration = Duration::from_secs(15);
 /// project owner and is never shipped.
 const LICENSE_PUBKEY: &str = "RWRTcJJB0qVzhFi5bPRNXWbt4uajIMlDEAdbcQSQ6WjiTCO/IY/e1bf6";
 
+/// Public key of the license manager inside the app. Its seed lives outside
+/// the repository (`~/.tauri/cryptexa-admin.key`), so the manager only signs
+/// licenses on the owner's machine.
+const ADMIN_PUBKEY: &str = "6EaCb3bGpa16m9NZUrnTDfzM/XLBXcwKvPLkC08LxHE=";
+
 #[derive(Clone, Debug, Default, Serialize, Deserialize)]
 #[serde(default, rename_all = "camelCase")]
 struct Store {
@@ -39,6 +44,7 @@ pub struct Day {
 pub struct ProStatus {
     pub pro: bool,
     pub name: Option<String>,
+    pub id: Option<String>,
     pub expires: Option<u64>,
     pub used: u64,
     pub limit: u64,
@@ -71,6 +77,8 @@ struct License {
     v: u8,
     name: String,
     #[serde(default)]
+    id: Option<String>,
+    #[serde(default)]
     exp: Option<u64>,
 }
 
@@ -79,13 +87,31 @@ fn active(license: &License, now: u64) -> bool {
 }
 
 fn parse_license(key: &str) -> Option<License> {
-    let (payload, sig) = key.trim().split_once('.')?;
+    let key = key.trim();
+    if key.starts_with("CX2.") {
+        return parse_cx2(key, ADMIN_PUBKEY);
+    }
+    let (payload, sig) = key.split_once('.')?;
     let payload = base64::engine::general_purpose::URL_SAFE_NO_PAD.decode(payload).ok()?;
     let sig = base64::engine::general_purpose::STANDARD.decode(sig).ok()?;
     let sig = String::from_utf8(sig).ok()?;
     let signature = minisign_verify::Signature::decode(&sig).ok()?;
     let public_key = minisign_verify::PublicKey::from_base64(LICENSE_PUBKEY).ok()?;
     public_key.verify(&payload, &signature, true).ok()?;
+    serde_json::from_slice(&payload).ok()
+}
+
+/// `CX2.<payload>.<signature>`: a plain Ed25519 token made by the in-app
+/// license manager.
+fn parse_cx2(key: &str, admin_pub: &str) -> Option<License> {
+    let rest = key.strip_prefix("CX2.")?;
+    let (payload, sig) = rest.split_once('.')?;
+    let payload = base64::engine::general_purpose::URL_SAFE_NO_PAD.decode(payload).ok()?;
+    let sig = base64::engine::general_purpose::URL_SAFE_NO_PAD.decode(sig).ok()?;
+    let public = base64::engine::general_purpose::STANDARD.decode(admin_pub).ok()?;
+    ring::signature::UnparsedPublicKey::new(&ring::signature::ED25519, &public)
+        .verify(&payload, &sig)
+        .ok()?;
     serde_json::from_slice(&payload).ok()
 }
 
@@ -133,12 +159,14 @@ impl Pro {
         let store = self.lock();
         let license = parse_license(&store.license).filter(|license| active(license, now_secs()));
         let name = license.as_ref().map(|license| license.name.trim().to_string());
+        let id = license.as_ref().and_then(|license| license.id.clone());
         let expires = license.as_ref().and_then(|license| license.exp);
         let pro = name.is_some();
         let used = if store.day == today() { store.seconds } else { 0 };
         ProStatus {
             pro,
             name,
+            id,
             expires,
             used,
             limit: FREE_SECONDS,
@@ -204,8 +232,7 @@ impl Pro {
     }
 }
 
-/// Runs while the app is open: counts connected time, stops the connection
-/// when the daily free time is used up, and informs the window of changes.
+/// Runs while the app is open: counts connected time, stops the connection/// when the daily free time is used up, and informs the window of changes.
 pub fn watch(app: AppHandle, controller: Arc<Controller>) {
     tauri::async_runtime::spawn(async move {
         loop {
@@ -236,6 +263,84 @@ pub fn watch(app: AppHandle, controller: Arc<Controller>) {
     });
 }
 
+/// A license created by the in-app manager, also kept in a local ledger so
+/// the panel can list them later.
+#[derive(Clone, Debug, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct Issued {
+    pub id: String,
+    pub name: String,
+    pub key: String,
+    pub days: u64,
+    pub created: u64,
+    pub expires: Option<u64>,
+}
+
+#[derive(Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct AdminStatus {
+    pub can_sign: bool,
+    pub issued: Vec<Issued>,
+}
+
+pub fn admin_key_path() -> PathBuf {
+    let home = std::env::var_os("USERPROFILE")
+        .or_else(|| std::env::var_os("HOME"))
+        .map(PathBuf::from)
+        .unwrap_or_default();
+    home.join(".tauri").join("cryptexa-admin.key")
+}
+
+pub fn can_sign() -> bool {
+    admin_key_path().is_file()
+}
+
+fn admin_seed() -> Option<[u8; 32]> {
+    let text = fs::read_to_string(admin_key_path()).ok()?;
+    let bytes = base64::engine::general_purpose::STANDARD.decode(text.trim()).ok()?;
+    bytes.try_into().ok()
+}
+
+fn random_id() -> String {
+    let mut bytes = [0u8; 4];
+    let rng = ring::rand::SystemRandom::new();
+    let filled = ring::rand::SecureRandom::fill(&rng, &mut bytes).is_ok();
+    let n = if filled { u32::from_le_bytes(bytes) } else { now_secs() as u32 };
+    (n % 900_000 + 100_000).to_string()
+}
+
+pub fn ledger(path: &std::path::Path) -> Vec<Issued> {
+    fs::read(path).ok().and_then(|bytes| serde_json::from_slice(&bytes).ok()).unwrap_or_default()
+}
+
+/// Creates a time-limited license and records it in the ledger.
+pub fn issue(path: &std::path::Path, name: &str, days: u64) -> Result<Issued, String> {
+    let name = name.trim();
+    if name.is_empty() || name.len() > 60 {
+        return Err("invalid_name".into());
+    }
+    let days = days.clamp(1, 3650);
+    let seed = admin_seed().ok_or("no_key")?;
+    let pair = ring::signature::Ed25519KeyPair::from_seed_unchecked(&seed).map_err(|_| "no_key")?;
+    let id = random_id();
+    let expires = now_secs() + days * 86_400;
+    let payload = serde_json::json!({ "v": 1, "id": id, "name": name, "exp": expires }).to_string();
+    let signature = pair.sign(payload.as_bytes());
+    let key = format!(
+        "CX2.{}.{}",
+        base64::engine::general_purpose::URL_SAFE_NO_PAD.encode(payload.as_bytes()),
+        base64::engine::general_purpose::URL_SAFE_NO_PAD.encode(signature.as_ref())
+    );
+    let entry = Issued { id, name: name.to_string(), key, days, created: now_secs(), expires: Some(expires) };
+    let mut entries = ledger(path);
+    entries.push(entry.clone());
+    if let Some(dir) = path.parent() {
+        let _ = fs::create_dir_all(dir);
+    }
+    fs::write(path, serde_json::to_vec_pretty(&entries).map_err(|e| e.to_string())?).map_err(|e| e.to_string())?;
+    Ok(entry)
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -260,11 +365,44 @@ mod tests {
 
     #[test]
     fn expiry_is_enforced() {
-        let limited = License { v: 1, name: "A".into(), exp: Some(1_000) };
+        let limited = License { v: 1, name: "A".into(), id: None, exp: Some(1_000) };
         assert!(active(&limited, 999));
         assert!(!active(&limited, 1_000));
-        let forever = License { v: 1, name: "A".into(), exp: None };
+        let forever = License { v: 1, name: "A".into(), id: None, exp: None };
         assert!(active(&forever, u64::MAX));
+    }
+
+    #[test]
+    fn accepts_manager_tokens() {
+        let pair = ring::signature::Ed25519KeyPair::from_seed_unchecked(&[7u8; 32]).unwrap();
+        let public = base64::engine::general_purpose::STANDARD.encode(ring::signature::KeyPair::public_key(&pair).as_ref());
+        let payload = serde_json::json!({ "v": 1, "id": "145645", "name": "Neon" }).to_string();
+        let sig = pair.sign(payload.as_bytes());
+        let key = format!(
+            "CX2.{}.{}",
+            base64::engine::general_purpose::URL_SAFE_NO_PAD.encode(payload.as_bytes()),
+            base64::engine::general_purpose::URL_SAFE_NO_PAD.encode(sig.as_ref())
+        );
+        let license = parse_cx2(&key, &public).unwrap();
+        assert_eq!(license.name, "Neon");
+        assert_eq!(license.id.as_deref(), Some("145645"));
+
+        let other = serde_json::json!({ "v": 1, "id": "145645", "name": "Other" }).to_string();
+        let tampered = format!(
+            "CX2.{}.{}",
+            base64::engine::general_purpose::URL_SAFE_NO_PAD.encode(other.as_bytes()),
+            base64::engine::general_purpose::URL_SAFE_NO_PAD.encode(sig.as_ref())
+        );
+        assert!(parse_cx2(&tampered, &public).is_none());
+    }
+
+    #[test]
+    fn ids_are_six_digits() {
+        for _ in 0..20 {
+            let id = random_id();
+            assert_eq!(id.len(), 6);
+            assert!(id.chars().all(|c| c.is_ascii_digit()));
+        }
     }
 
     #[test]

@@ -25,9 +25,9 @@ if (!name || !keyPath) {
   process.exit(1)
 }
 
-const license = { v: 1, name }
-if (days > 0) license.exp = Math.floor(Date.now() / 1000) + days * 86400
-const payload = JSON.stringify(license)
+const body = { v: 1, name }
+if (days > 0) body.exp = Math.floor(Date.now() / 1000) + days * 86400
+const payload = JSON.stringify(body)
 const dir = mkdtempSync(join(tmpdir(), "cryptexa-license-"))
 const file = join(dir, "license.json")
 writeFileSync(file, payload)

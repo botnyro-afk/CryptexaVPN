@@ -261,6 +261,12 @@ export function mockBackend(): Backend {
     async proStatus() {
       return pro;
     },
+    async adminStatus() {
+      return { canSign: false, issued: [] };
+    },
+    async adminCreateLicense() {
+      throw new Error("no_key");
+    },
     async activateLicense(key) {
       await new Promise((resolve) => window.setTimeout(resolve, 400));
       if (!key.trim().startsWith("CX1.")) throw new Error("invalid_license");

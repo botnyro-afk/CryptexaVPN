@@ -1,6 +1,6 @@
 [package]
 name = "cryptexa"
-version = "1.0.4"
+version = "1.0.5"
 description = "One-click DPI bypass for Windows, macOS and Linux"
 authors = ["Cryptexa contributors"]
 license = "GPL-3.0-only"
@@ -19,6 +19,7 @@ serde = { version = "1", features = ["derive"] }
 serde_json = "1"
 base64 = "0.23"
 minisign-verify = "0.3"
+ring = "0.17"
 tokio = { version = "1", features = ["rt-multi-thread", "macros", "net", "io-util", "time", "sync", "signal"] }
 reqwest = { version = "0.13", default-features = false, features = ["rustls", "json"] }
 zip = "4"

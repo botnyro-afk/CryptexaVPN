@@ -101,11 +101,26 @@ export interface UpdateInfo {
 export interface ProStatus {
   pro: boolean;
   name?: string | null;
+  id?: string | null;
   expires?: number | null;
   used: number;
   limit: number;
   remaining: number;
   history?: { day: number; seconds: number }[];
+}
+
+export interface IssuedLicense {
+  id: string;
+  name: string;
+  key: string;
+  days: number;
+  created: number;
+  expires: number | null;
+}
+
+export interface AdminStatus {
+  canSign: boolean;
+  issued: IssuedLicense[];
 }
 
 export interface Backend {
@@ -144,6 +159,8 @@ export interface Backend {
   downloadCount(): Promise<number | null>;
   proStatus(): Promise<ProStatus | null>;
   activateLicense(key: string): Promise<ProStatus>;
+  adminStatus(): Promise<AdminStatus>;
+  adminCreateLicense(name: string, days: number): Promise<IssuedLicense>;
   onPro(handler: (pro: ProStatus) => void): void;
   onProLimit(handler: () => void): void;
 }
