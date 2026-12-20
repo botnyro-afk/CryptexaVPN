@@ -1253,13 +1253,15 @@ body.ready .app {
 .pro-history {
   display: flex;
   align-items: flex-end;
-  gap: 3px;
-  height: 34px;
+  justify-content: center;
+  gap: 4px;
+  height: 28px;
   margin: 2px 0 8px;
 }
 
 .pro-day {
   flex: 1;
+  max-width: 18px;
   min-height: 2px;
   border-radius: 3px 3px 0 0;
   background: linear-gradient(180deg, #a78bfa, #7c3aed);
@@ -1481,4 +1483,42 @@ body.ready .app {
 
 .admin-device:hover {
   color: var(--text);
+}
+
+.admin-main {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex: 1;
+  min-width: 0;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+}
+
+.admin-fields {
+  flex-wrap: wrap;
+}
+
+.admin-fields #admin-name {
+  flex: 1 1 100%;
+}
+
+.admin-fields #admin-machine {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+.admin-fields #admin-date {
+  flex: none;
+  width: 132px;
+}
+
+.device-line {
+  display: flex;
+  align-items: center;
+  gap: 6px;
 }

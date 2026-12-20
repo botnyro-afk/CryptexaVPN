@@ -85,8 +85,13 @@
               <span class="val"><span id="val-pro"></span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9l6 6 6-6" /></svg></span>
             </summary>
             <div class="acc-body">
+              <div class="pro-meter">
+                <span class="pro-track"><span class="pro-fill" id="pro-fill"></span></span>
+                <span class="pro-left" id="pro-left"></span>
+              </div>
               <div class="pro-history" id="pro-history" hidden></div>
               <p class="hint" id="lbl-pro-hint"></p>
+              <p class="hint device-line"><span id="lbl-device"></span><button class="admin-device" id="pro-device" type="button"></button></p>
               <p class="pro-name" id="pro-name" hidden></p>
               <div id="pro-activate">
                 <h3 id="lbl-license"></h3>
@@ -102,14 +107,18 @@
                 <p class="hint" id="lbl-admin-hint"></p>
                 <button class="admin-device" id="admin-machine" type="button"></button>
                 <p class="hint" id="lbl-admin-nokey" hidden></p>
-                <form class="add" id="admin-form" autocomplete="off">
+                <form class="add admin-fields" id="admin-form" autocomplete="off">
                   <input id="admin-name" type="text" spellcheck="false" />
-                  <input id="admin-days" class="days" type="number" min="1" max="3650" value="90" />
+                  <input id="admin-machine" type="text" spellcheck="false" maxlength="13" />
+                  <input id="admin-date" type="date" />
                   <button class="add-btn" id="btn-admin" type="submit">
                     <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 6v12M6 12h12" /></svg>
                   </button>
                 </form>
                 <div class="admin-list" id="admin-list"></div>
+                <div class="tools">
+                  <button class="tool" id="btn-revoked" type="button"></button>
+                </div>
               </div>
             </div>
           </details>

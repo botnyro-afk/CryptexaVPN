@@ -46,6 +46,7 @@ pub struct ProStatus {
     pub name: Option<String>,
     pub id: Option<String>,
     pub expires: Option<u64>,
+    pub device: String,
     pub used: u64,
     pub limit: u64,
     pub remaining: u64,
@@ -62,10 +63,17 @@ pub struct Pro {
     store: Mutex<Store>,
     ticker: Mutex<Option<Ticker>>,
     last_emitted: Mutex<(u64, bool)>,
+    revoked: Mutex<std::collections::HashSet<String>>,
 }
 
 fn now_secs() -> u64 {
     SystemTime::now().duration_since(UNIX_EPOCH).map_or(0, |d| d.as_secs())
+}
+
+impl Store {
+    fn license_id(&self) -> Option<String> {
+        parse_license(&self.license)?.id
+    }
 }
 
 fn today() -> u64 {
@@ -79,11 +87,56 @@ struct License {
     #[serde(default)]
     id: Option<String>,
     #[serde(default)]
+    machine: Option<String>,
+    #[serde(default)]
     exp: Option<u64>,
 }
 
 fn active(license: &License, now: u64) -> bool {
-    license.v == 1 && !license.name.trim().is_empty() && license.exp.is_none_or(|exp| exp > now)
+    license.v == 1
+        && !license.name.trim().is_empty()
+        && license.exp.is_none_or(|exp| exp > now)
+        && license.machine.as_ref().is_none_or(|machine| machine.eq_ignore_ascii_case(&machine_id()))
+}
+
+const BINARY_VERSION: u8 = 2;
+
+/// Compact payload: `[2][id 4][exp 4][machine?][name]`, so a license key stays
+/// short. `exp` is 0 when the license never expires.
+fn encode_license(id: &str, name: &str, machine: Option<&str>, exp: Option<u64>) -> Vec<u8> {
+    let mut out = vec![BINARY_VERSION];
+    out.extend_from_slice(&id.parse::<u32>().unwrap_or(0).to_be_bytes());
+    out.extend_from_slice(&(exp.unwrap_or(0) as u32).to_be_bytes());
+    match machine.filter(|machine| !machine.is_empty()) {
+        Some(machine) => {
+            out.push(1);
+            out.extend_from_slice(machine.to_ascii_lowercase().as_bytes());
+        }
+        None => out.push(0),
+    }
+    out.extend_from_slice(name.as_bytes());
+    out
+}
+
+fn decode_binary(payload: &[u8]) -> Option<License> {
+    if payload.len() < 10 || payload[0] != BINARY_VERSION {
+        return None;
+    }
+    let id = u32::from_be_bytes(payload[1..5].try_into().ok()?);
+    let exp = u32::from_be_bytes(payload[5..9].try_into().ok()?);
+    let mut rest = &payload[10..];
+    let machine = if payload[9] == 1 {
+        if rest.len() < 12 {
+            return None;
+        }
+        let (machine, tail) = rest.split_at(12);
+        rest = tail;
+        Some(String::from_utf8(machine.to_vec()).ok()?)
+    } else {
+        None
+    };
+    let name = String::from_utf8(rest.to_vec()).ok()?;
+    Some(License { v: 1, name, id: Some(id.to_string()), machine, exp: (exp != 0).then_some(exp as u64) })
 }
 
 fn parse_license(key: &str) -> Option<License> {
@@ -112,7 +165,7 @@ fn parse_cx2(key: &str, admin_pub: &str) -> Option<License> {
     ring::signature::UnparsedPublicKey::new(&ring::signature::ED25519, &public)
         .verify(&payload, &sig)
         .ok()?;
-    serde_json::from_slice(&payload).ok()
+    decode_binary(&payload).or_else(|| serde_json::from_slice(&payload).ok())
 }
 
 fn decode_license(key: &str) -> Option<String> {
@@ -134,7 +187,7 @@ impl Pro {
             store.day = today();
             store.seconds = 0;
         }
-        Ok(Self { path, store: Mutex::new(store), ticker: Mutex::new(None), last_emitted: Mutex::new((0, false)) })
+        Ok(Self { path, store: Mutex::new(store), ticker: Mutex::new(None), last_emitted: Mutex::new((0, false)), revoked: Mutex::new(std::collections::HashSet::new()) })
     }
 
     fn lock(&self) -> std::sync::MutexGuard<'_, Store> {
@@ -172,7 +225,30 @@ impl Pro {
             limit: FREE_SECONDS,
             remaining: if pro { FREE_SECONDS } else { FREE_SECONDS.saturating_sub(used) },
             history: store.history.clone(),
+            device: machine_id(),
         }
+    }
+
+    fn is_revoked(&self, id: &str) -> bool {
+        self.revoked.lock().unwrap_or_else(|e| e.into_inner()).contains(id)
+    }
+
+    fn set_revoked(&self, list: std::collections::HashSet<String>) {
+        *self.revoked.lock().unwrap_or_else(|e| e.into_inner()) = list;
+    }
+
+    /// Turns off the stored license when its id appears on the revocation
+    /// list. Returns true when it was turned off.
+    fn drop_if_revoked(&self) -> bool {
+        let Some(id) = self.lock().license_id() else {
+            return false;
+        };
+        if !self.is_revoked(&id) {
+            return false;
+        }
+        self.lock().license.clear();
+        self.save();
+        true
     }
 
     pub fn limited(&self) -> bool {
@@ -182,8 +258,9 @@ impl Pro {
 
     pub fn activate(&self, key: &str) -> Result<ProStatus, String> {
         let key = key.trim();
-        if key.is_empty() || decode_license(key).is_none() {
-            return Err("invalid_license".into());
+        let license = parse_license(key).filter(|license| active(license, now_secs())).ok_or("invalid_license")?;
+        if license.id.as_ref().is_some_and(|id| self.is_revoked(id)) {
+            return Err("revoked".into());
         }
         {
             let mut store = self.lock();
@@ -232,12 +309,27 @@ impl Pro {
     }
 }
 
-/// Runs while the app is open: counts connected time, stops the connection/// when the daily free time is used up, and informs the window of changes.
+/// Runs while the app is open: counts connected time, stops the connection
+/// when the daily free time is used up, refreshes the revocation list, and
+/// informs the window of changes.
 pub fn watch(app: AppHandle, controller: Arc<Controller>) {
     tauri::async_runtime::spawn(async move {
+        let mut ticks: u64 = 0;
         loop {
+            if ticks % 60 == 0 {
+                if let Some(list) = fetch_revoked().await {
+                    if let Some(pro) = app.try_state::<Pro>() {
+                        pro.set_revoked(list);
+                    }
+                }
+            }
+            ticks = ticks.wrapping_add(1);
             let connected = controller.status().phase == Phase::On;
             if let Some(pro) = app.try_state::<Pro>() {
+                if pro.drop_if_revoked() {
+                    crate::log::write("license was revoked, Pro turned off");
+                    let _ = app.emit("pro", &pro.status());
+                }
                 let status = pro.tick(connected);
                 let blocked = !status.pro && status.remaining == 0;
                 let should_emit = {
@@ -263,6 +355,24 @@ pub fn watch(app: AppHandle, controller: Arc<Controller>) {
     });
 }
 
+/// Public revocation list in the repository. Fetching it keeps the app
+/// serverless: a revoked license stops working within minutes of the list
+/// being updated, without reporting anything about the user.
+async fn fetch_revoked() -> Option<std::collections::HashSet<String>> {
+    let response = reqwest::Client::new()
+        .get("https://api.github.com/repos/botnyro-afk/CryptexaVPN/contents/revoked.json")
+        .header("User-Agent", "Cryptexa")
+        .header("Accept", "application/vnd.github.raw")
+        .send()
+        .await
+        .ok()?;
+    if !response.status().is_success() {
+        return None;
+    }
+    let list: Vec<String> = response.json().await.ok()?;
+    Some(list.into_iter().collect())
+}
+
 /// A license created by the in-app manager, also kept in a local ledger so
 /// the panel can list them later.
 #[derive(Clone, Debug, Serialize, Deserialize)]
@@ -271,9 +381,11 @@ pub struct Issued {
     pub id: String,
     pub name: String,
     pub key: String,
-    pub days: u64,
+    pub machine: Option<String>,
     pub created: u64,
     pub expires: Option<u64>,
+    #[serde(default)]
+    pub revoked: bool,
 }
 
 #[derive(Serialize)]
@@ -368,25 +480,40 @@ pub fn ledger(path: &std::path::Path) -> Vec<Issued> {
     fs::read(path).ok().and_then(|bytes| serde_json::from_slice(&bytes).ok()).unwrap_or_default()
 }
 
-/// Creates a time-limited license and records it in the ledger.
-pub fn issue(path: &std::path::Path, name: &str, days: u64) -> Result<Issued, String> {
+/// Creates a time-limited license and records it in the ledger. `machine` is
+/// the recipient's device id (empty = works on any computer), `expires` is a
+/// unix timestamp (None = never).
+pub fn issue(path: &std::path::Path, name: &str, machine: &str, expires: Option<u64>) -> Result<Issued, String> {
     let name = name.trim();
     if name.is_empty() || name.len() > 60 {
         return Err("invalid_name".into());
     }
-    let days = days.clamp(1, 3650);
+    let machine = machine.trim().trim_start_matches('#').to_ascii_lowercase();
+    if !machine.is_empty() && (machine.len() != 12 || !machine.chars().all(|c| c.is_ascii_hexdigit())) {
+        return Err("invalid_machine".into());
+    }
+    if expires.is_some_and(|exp| exp <= now_secs()) {
+        return Err("invalid_expiry".into());
+    }
     let seed = admin_seed().ok_or("no_key")?;
     let pair = ring::signature::Ed25519KeyPair::from_seed_unchecked(&seed).map_err(|_| "no_key")?;
     let id = random_id();
-    let expires = now_secs() + days * 86_400;
-    let payload = serde_json::json!({ "v": 1, "id": id, "name": name, "exp": expires }).to_string();
-    let signature = pair.sign(payload.as_bytes());
+    let payload = encode_license(&id, name, Some(machine.as_str()).filter(|m| !m.is_empty()), expires);
+    let signature = pair.sign(&payload);
     let key = format!(
         "CX2.{}.{}",
-        base64::engine::general_purpose::URL_SAFE_NO_PAD.encode(payload.as_bytes()),
+        base64::engine::general_purpose::URL_SAFE_NO_PAD.encode(&payload),
         base64::engine::general_purpose::URL_SAFE_NO_PAD.encode(signature.as_ref())
     );
-    let entry = Issued { id, name: name.to_string(), key, days, created: now_secs(), expires: Some(expires) };
+    let entry = Issued {
+        id,
+        name: name.to_string(),
+        key,
+        machine: Some(machine).filter(|m| !m.is_empty()),
+        created: now_secs(),
+        expires,
+        revoked: false,
+    };
     let mut entries = ledger(path);
     entries.push(entry.clone());
     if let Some(dir) = path.parent() {
@@ -396,12 +523,44 @@ pub fn issue(path: &std::path::Path, name: &str, days: u64) -> Result<Issued, St
     Ok(entry)
 }
 
+/// Marks a license as revoked and returns the ids of every revoked license,
+/// ready to be published as `revoked.json` in the repository.
+pub fn revoke(path: &std::path::Path, id: &str) -> Result<Vec<String>, String> {
+    let mut entries = ledger(path);
+    let entry = entries.iter_mut().find(|entry| entry.id == id).ok_or("not_found")?;
+    entry.revoked = true;
+    fs::write(path, serde_json::to_vec_pretty(&entries).map_err(|e| e.to_string())?).map_err(|e| e.to_string())?;
+    Ok(entries.into_iter().filter(|entry| entry.revoked).map(|entry| entry.id).collect())
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
 
     // Issued with `node scripts/issue-license.mjs "Test User"`.
     const LICENSE: &str = "eyJ2IjoxLCJuYW1lIjoiVGVzdCBVc2VyIn0.dW50cnVzdGVkIGNvbW1lbnQ6IHNpZ25hdHVyZSBmcm9tIHRhdXJpIHNlY3JldCBrZXkKUlVTemRMcHczVjRwSDJscC9FS25hYzRCVE94K1FzaG05eXBWMzdRSXdWUXNIK2VHamV5Z3JqN0JDUGdmQ2lDWENiejl4NW1iNWZwZGQySk41Q3pySStWbGJVVXZCYTBxM0FNPQp0cnVzdGVkIGNvbW1lbnQ6IHRpbWVzdGFtcDoxNzk3ODAwMTg5CWZpbGU6bGljZW5zZS5qc29uCmNMOVNIZ01zYk5WcDRVOTdQVndQVVArK2U4TGJqTEtqY3FsM0JEL0trOHpJbWlrRllwNXpGbm9wYlFYNmo5ay9oOHA5b3hzem90WmdyS05WK2JWd0NnPT0K";
+
+    #[test]
+    fn binary_payload_round_trips() {
+        let payload = encode_license("145645", "Neon", Some("f0a179dad895"), Some(1_800_000_000));
+        let license = decode_binary(&payload).unwrap();
+        assert_eq!(license.v, 1);
+        assert_eq!(license.name, "Neon");
+        assert_eq!(license.id.as_deref(), Some("145645"));
+        assert_eq!(license.machine.as_deref(), Some("f0a179dad895"));
+        assert_eq!(license.exp, Some(1_800_000_000));
+        assert!(decode_binary(b"garbage").is_none());
+    }
+
+    #[test]
+    fn machine_binding_is_checked() {
+        let bound = License { v: 1, name: "A".into(), id: None, machine: Some(machine_id()), exp: None };
+        assert!(active(&bound, 0));
+        let other = License { v: 1, name: "A".into(), id: None, machine: Some("ffffffffffff".into()), exp: None };
+        if machine_id() != "ffffffffffff" {
+            assert!(!active(&other, 0));
+        }
+    }
 
     #[test]
     fn accepts_a_valid_license() {
@@ -420,10 +579,10 @@ mod tests {
 
     #[test]
     fn expiry_is_enforced() {
-        let limited = License { v: 1, name: "A".into(), id: None, exp: Some(1_000) };
+        let limited = License { v: 1, name: "A".into(), id: None, machine: None, exp: Some(1_000) };
         assert!(active(&limited, 999));
         assert!(!active(&limited, 1_000));
-        let forever = License { v: 1, name: "A".into(), id: None, exp: None };
+        let forever = License { v: 1, name: "A".into(), id: None, machine: None, exp: None };
         assert!(active(&forever, u64::MAX));
     }
 

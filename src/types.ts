@@ -103,6 +103,7 @@ export interface ProStatus {
   name?: string | null;
   id?: string | null;
   expires?: number | null;
+  device?: string;
   used: number;
   limit: number;
   remaining: number;
@@ -113,9 +114,10 @@ export interface IssuedLicense {
   id: string;
   name: string;
   key: string;
-  days: number;
+  machine?: string | null;
   created: number;
   expires: number | null;
+  revoked?: boolean;
 }
 
 export interface AdminStatus {
@@ -161,7 +163,8 @@ export interface Backend {
   proStatus(): Promise<ProStatus | null>;
   activateLicense(key: string): Promise<ProStatus>;
   adminStatus(): Promise<AdminStatus>;
-  adminCreateLicense(name: string, days: number): Promise<IssuedLicense>;
+  adminCreateLicense(name: string, machine: string, expires: number | null): Promise<IssuedLicense>;
+  adminRevoke(id: string): Promise<string[]>;
   onPro(handler: (pro: ProStatus) => void): void;
   onProLimit(handler: () => void): void;
 }

@@ -99,6 +99,7 @@ fn main() {
             commands::activate_license,
             commands::admin_status,
             commands::admin_create_license,
+            commands::admin_revoke,
             commands::open_discord,
             commands::open_repository,
             commands::open_community,

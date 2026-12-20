@@ -98,9 +98,15 @@ pub fn admin_status(app: AppHandle) -> pro::AdminStatus {
 }
 
 #[tauri::command]
-pub fn admin_create_license(name: String, days: u64, app: AppHandle) -> Result<pro::Issued, String> {
+pub fn admin_create_license(name: String, machine: String, expires: Option<u64>, app: AppHandle) -> Result<pro::Issued, String> {
     let path = app.path().app_config_dir().map_err(|e| e.to_string())?.join("licenses.json");
-    pro::issue(&path, &name, days)
+    pro::issue(&path, &name, &machine, expires)
+}
+
+#[tauri::command]
+pub fn admin_revoke(id: String, app: AppHandle) -> Result<Vec<String>, String> {
+    let path = app.path().app_config_dir().map_err(|e| e.to_string())?.join("licenses.json");
+    pro::revoke(&path, &id)
 }
 
 #[tauri::command]

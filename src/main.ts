@@ -124,6 +124,8 @@ const ui = {
   proPill: byId("pro-pill"),
   proTitle: byId("lbl-pro"),
   proValue: byId("val-pro"),
+  proFill: byId("pro-fill"),
+  proLeft: byId("pro-left"),
   proHistory: byId("pro-history"),
   proHint: byId("lbl-pro-hint"),
   proName: byId("pro-name"),
@@ -135,9 +137,13 @@ const ui = {
   adminNoKey: byId("lbl-admin-nokey"),
   adminForm: byId<HTMLFormElement>("admin-form"),
   adminName: byId<HTMLInputElement>("admin-name"),
-  adminDays: byId<HTMLInputElement>("admin-days"),
+  adminMachineInput: byId<HTMLInputElement>("admin-machine"),
+  adminDate: byId<HTMLInputElement>("admin-date"),
   adminCreate: byId<HTMLButtonElement>("btn-admin"),
   adminList: byId("admin-list"),
+  adminRevoked: byId<HTMLButtonElement>("btn-revoked"),
+  proDevice: byId<HTMLButtonElement>("pro-device"),
+  deviceLabel: byId("lbl-device"),
   licenseTitle: byId("lbl-license"),
   licenseForm: byId<HTMLFormElement>("license-form"),
   licenseInput: byId<HTMLInputElement>("license-input"),
@@ -421,6 +427,7 @@ let updateFailed = false;
 let updateProgress: number | null = null;
 let pro: ProStatus;
 let admin: AdminStatus | null = null;
+let revokedIds: string[] = [];
 let checkingUpdate = false;
 let updateCheck: { kind: "none" | "found" | "failed"; version?: string } | null = null;
 let downloads: number | null = null;
@@ -700,8 +707,13 @@ function renderPro() {
     : pro.remaining === 0
       ? s.proLimitReached
       : format(s.proRemaining, { time: clock(pro.remaining) });
+  const percent = pro.pro ? 100 : Math.round((pro.remaining / Math.max(1, pro.limit)) * 100);
+  ui.proFill.style.width = `${percent}%`;
+  ui.proFill.classList.toggle("full", pro.pro);
+  ui.proLeft.textContent = pro.pro ? "∞" : clock(pro.remaining);
+  ui.proLeft.classList.toggle("over", !pro.pro && pro.remaining === 0);
   const days = (pro.history ?? []).slice(-14);
-  ui.proHistory.hidden = days.length === 0;
+  ui.proHistory.hidden = days.length < 2;
   ui.proHistory.replaceChildren(
     ...days.map((entry) => {
       const bar = document.createElement("span");
@@ -712,6 +724,9 @@ function renderPro() {
     }),
   );
   ui.proHint.textContent = s.proHint;
+  ui.deviceLabel.textContent = s.deviceId;
+  ui.proDevice.textContent = `#${pro.device ?? ""}`;
+  ui.proDevice.title = s.copied;
   ui.proActivate.hidden = pro.pro;
   ui.proName.hidden = !pro.pro;
   ui.proName.textContent = pro.pro
@@ -760,6 +775,7 @@ function renderAdmin() {
   const visible = admin !== null && (admin.canSign || admin.issued.length > 0);
   ui.admin.hidden = !visible;
   if (!admin || !visible) return;
+  revokedIds = admin.issued.filter((entry) => entry.revoked).map((entry) => entry.id);
   ui.adminTitle.textContent = s.adminTitle;
   ui.adminHint.textContent = s.adminHint;
   ui.adminMachine.textContent = `#${admin.machine}`;
@@ -768,32 +784,57 @@ function renderAdmin() {
   ui.adminNoKey.hidden = admin.canSign;
   ui.adminForm.hidden = !admin.canSign;
   ui.adminName.placeholder = s.adminNamePlaceholder;
-  ui.adminDays.title = s.adminDays;
+  ui.adminMachineInput.placeholder = s.adminMachinePlaceholder;
+  ui.adminDate.title = s.adminDate;
+  if (!ui.adminDate.value) ui.adminDate.value = new Date(Date.now() + 90 * 86_400_000).toISOString().slice(0, 10);
   ui.adminCreate.title = s.adminCreate;
   ui.adminCreate.setAttribute("aria-label", s.adminCreate);
+  ui.adminRevoked.textContent = "revoked.json";
+  ui.adminRevoked.hidden = !admin.issued.some((entry) => entry.revoked);
   ui.adminList.replaceChildren(
     ...admin.issued
       .slice()
       .reverse()
       .map((entry) => {
-        const row = document.createElement("button");
-        row.type = "button";
+        const row = document.createElement("div");
         row.className = "admin-entry";
-        row.title = s.adminCopy;
-        if (entry.expires !== null && entry.expires * 1000 < Date.now()) row.classList.add("expired");
+        if (entry.revoked || (entry.expires !== null && entry.expires * 1000 < Date.now())) row.classList.add("expired");
+        const copy = document.createElement("button");
+        copy.type = "button";
+        copy.className = "admin-main";
+        copy.title = s.adminCopy;
         const id = document.createElement("span");
         id.className = "admin-id";
         id.textContent = entry.id;
         const name = document.createElement("span");
         name.className = "admin-name";
-        name.textContent = entry.name;
+        name.textContent = entry.machine ? `${entry.name} · ${entry.machine}` : entry.name;
         const exp = document.createElement("span");
         exp.className = "admin-exp";
         exp.textContent = entry.expires ? new Date(entry.expires * 1000).toLocaleDateString(language()) : "∞";
-        row.append(id, name, exp);
-        row.addEventListener("click", () => {
+        copy.append(id, name, exp);
+        copy.addEventListener("click", () => {
           void navigator.clipboard.writeText(entry.key).then(() => flash(s.adminCopied));
         });
+        row.append(copy);
+        if (!entry.revoked) {
+          const revoke = document.createElement("button");
+          revoke.type = "button";
+          revoke.className = "excluded-remove";
+          revoke.title = s.adminRevoke;
+          revoke.setAttribute("aria-label", `${s.adminRevoke} ${entry.id}`);
+          revoke.innerHTML = REMOVE_ICON;
+          revoke.addEventListener("click", async () => {
+            try {
+              revokedIds = await backend.adminRevoke(entry.id);
+              admin = await backend.adminStatus();
+              renderAdmin();
+            } catch {
+              flash(s.adminError);
+            }
+          });
+          row.append(revoke);
+        }
         return row;
       }),
   );
@@ -1126,13 +1167,14 @@ function bind() {
   ui.adminForm.addEventListener("submit", async (event) => {
     event.preventDefault();
     const name = ui.adminName.value.trim();
-    const days = Number(ui.adminDays.value) || 90;
+    const machine = ui.adminMachineInput.value.trim();
+    const expires = ui.adminDate.value ? Math.floor(new Date(`${ui.adminDate.value}T23:59:59`).getTime() / 1000) : null;
     if (!name) {
       ui.adminName.classList.add("invalid");
       return;
     }
     try {
-      await backend.adminCreateLicense(name, days);
+      await backend.adminCreateLicense(name, machine, expires);
       ui.adminName.value = "";
       ui.adminName.classList.remove("invalid");
       admin = await backend.adminStatus();
@@ -1142,6 +1184,12 @@ function bind() {
     }
   });
   ui.adminName.addEventListener("input", () => ui.adminName.classList.remove("invalid"));
+  ui.adminRevoked.addEventListener("click", () => {
+    void navigator.clipboard.writeText(JSON.stringify(revokedIds, null, 2)).then(() => flash(text().adminRevokedCopied));
+  });
+  ui.proDevice.addEventListener("click", () => {
+    void navigator.clipboard.writeText(`#${pro.device ?? ""}`).then(() => flash(text().copied));
+  });
   ui.adminMachine.addEventListener("click", () => {
     void navigator.clipboard.writeText(ui.adminMachine.textContent ?? "").then(() => flash(text().copied));
   });

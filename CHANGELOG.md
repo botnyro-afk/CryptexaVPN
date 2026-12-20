@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.0.8
+
+- License keys are much shorter (compact binary payload) and can be bound to the recipient's machine id; the device id is shown in the Pro section and copies with one click.
+- The license manager takes an expiry date, can revoke a license, and copies the revocation list.
+- Revoked licenses are turned off automatically: the app fetches `revoked.json` from the repository every 15 minutes.
+
 ## 1.0.7
 
 - Pro section: the redundant progress bar was removed, and the device id is now a button that copies it.
