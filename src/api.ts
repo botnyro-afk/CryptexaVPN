@@ -53,9 +53,6 @@ function tauriBackend(): Backend {
     downloadCount: () => invoke("download_count"),
     proStatus: () => invoke("pro_status"),
     activateLicense: (key) => invoke("activate_license", { key }),
-    adminStatus: () => invoke("admin_status"),
-    adminCreateLicense: (name, machine, expires) => invoke("admin_create_license", { name, machine, expires }),
-    adminRevoke: (id) => invoke("admin_revoke", { id }),
     onPro: (handler) => {
       void listen<ProStatus>("pro", (event) => handler(event.payload));
     },

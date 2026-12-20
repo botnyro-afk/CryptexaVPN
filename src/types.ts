@@ -103,27 +103,10 @@ export interface ProStatus {
   name?: string | null;
   id?: string | null;
   expires?: number | null;
-  device?: string;
   used: number;
   limit: number;
   remaining: number;
   history?: { day: number; seconds: number }[];
-}
-
-export interface IssuedLicense {
-  id: string;
-  name: string;
-  key: string;
-  machine?: string | null;
-  created: number;
-  expires: number | null;
-  revoked?: boolean;
-}
-
-export interface AdminStatus {
-  canSign: boolean;
-  machine: string;
-  issued: IssuedLicense[];
 }
 
 export interface Backend {
@@ -162,9 +145,6 @@ export interface Backend {
   downloadCount(): Promise<number | null>;
   proStatus(): Promise<ProStatus | null>;
   activateLicense(key: string): Promise<ProStatus>;
-  adminStatus(): Promise<AdminStatus>;
-  adminCreateLicense(name: string, machine: string, expires: number | null): Promise<IssuedLicense>;
-  adminRevoke(id: string): Promise<string[]>;
   onPro(handler: (pro: ProStatus) => void): void;
   onProLimit(handler: () => void): void;
 }

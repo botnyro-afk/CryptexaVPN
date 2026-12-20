@@ -1517,8 +1517,3 @@ body.ready .app {
   width: 132px;
 }
 
-.device-line {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-}

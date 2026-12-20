@@ -46,7 +46,6 @@ pub struct ProStatus {
     pub name: Option<String>,
     pub id: Option<String>,
     pub expires: Option<u64>,
-    pub device: String,
     pub used: u64,
     pub limit: u64,
     pub remaining: u64,
@@ -103,6 +102,7 @@ const BINARY_VERSION: u8 = 2;
 
 /// Compact payload: `[2][id 4][exp 4][machine?][name]`, so a license key stays
 /// short. `exp` is 0 when the license never expires.
+#[cfg(test)]
 fn encode_license(id: &str, name: &str, machine: Option<&str>, exp: Option<u64>) -> Vec<u8> {
     let mut out = vec![BINARY_VERSION];
     out.extend_from_slice(&id.parse::<u32>().unwrap_or(0).to_be_bytes());
@@ -141,6 +141,9 @@ fn decode_binary(payload: &[u8]) -> Option<License> {
 
 fn parse_license(key: &str) -> Option<License> {
     let key = key.trim();
+    if key.starts_with("CX-") {
+        return parse_cx3_with(key, license_secret());
+    }
     if key.starts_with("CX2.") {
         return parse_cx2(key, ADMIN_PUBKEY);
     }
@@ -166,6 +169,108 @@ fn parse_cx2(key: &str, admin_pub: &str) -> Option<License> {
         .verify(&payload, &sig)
         .ok()?;
     decode_binary(&payload).or_else(|| serde_json::from_slice(&payload).ok())
+}
+
+const SHORT_VERSION: u8 = 3;
+const SHORT_TAG: usize = 12;
+
+/// Licenses count days from here, which keeps the expiry in two bytes.
+const LICENSE_EPOCH: u64 = 1_577_836_800;
+
+const BASE32: &[u8; 32] = b"0123456789ABCDEFGHJKMNPQRSTVWXYZ";
+
+/// Shared secret of the short keys. It is baked in at build time from
+/// `CRYPTEXA_LICENSE_SECRET` (or `~/.tauri/cryptexa-license-hmac.key`) and is
+/// never committed. Without it every short key is rejected.
+fn license_secret() -> &'static [u8] {
+    option_env!("CRYPTEXA_LICENSE_SECRET").unwrap_or("").as_bytes()
+}
+
+fn mac(secret: &[u8], payload: &[u8]) -> [u8; SHORT_TAG] {
+    let key = ring::hmac::Key::new(ring::hmac::HMAC_SHA256, secret);
+    let tag = ring::hmac::sign(&key, payload);
+    let mut out = [0u8; SHORT_TAG];
+    out.copy_from_slice(&tag.as_ref()[..SHORT_TAG]);
+    out
+}
+
+fn base32_decode(text: &str) -> Option<Vec<u8>> {
+    let mut out = Vec::new();
+    let mut buffer: u32 = 0;
+    let mut bits = 0;
+    for c in text.chars() {
+        let c = c.to_ascii_uppercase();
+        let c = match c {
+            'O' => '0',
+            'I' | 'L' => '1',
+            other => other,
+        };
+        let value = BASE32.iter().position(|&b| b as char == c)? as u32;
+        buffer = (buffer << 5) | value;
+        bits += 5;
+        if bits >= 8 {
+            bits -= 8;
+            out.push((buffer >> bits) as u8);
+        }
+    }
+    Some(out)
+}
+
+fn hex6(machine: &str) -> Option<[u8; 6]> {
+    if machine.len() != 12 || !machine.chars().all(|c| c.is_ascii_hexdigit()) {
+        return None;
+    }
+    let mut out = [0u8; 6];
+    for (index, byte) in out.iter_mut().enumerate() {
+        *byte = u8::from_str_radix(&machine[index * 2..index * 2 + 2], 16).ok()?;
+    }
+    Some(out)
+}
+
+/// Short key payload: `[3][id 3][expiry days 2][flags][machine 6?]`.
+fn license_from_short(payload: &[u8]) -> Option<License> {
+    if payload.len() < 7 || payload[0] != SHORT_VERSION {
+        return None;
+    }
+    let id = u32::from_be_bytes([0, payload[1], payload[2], payload[3]]);
+    let days = u16::from_be_bytes([payload[4], payload[5]]);
+    let exp = (days != 0).then(|| LICENSE_EPOCH + days as u64 * 86_400);
+    let rest = &payload[7..];
+    let machine = if payload[6] & 1 == 1 {
+        if rest.len() != 6 {
+            return None;
+        }
+        Some(rest.iter().map(|b| format!("{b:02x}")).collect::<String>())
+    } else {
+        if !rest.is_empty() {
+            return None;
+        }
+        None
+    };
+    Some(License { v: 1, name: "Pro".into(), id: Some(id.to_string()), machine, exp })
+}
+
+fn tags_match(a: &[u8], b: &[u8]) -> bool {
+    a.len() == b.len() && a.iter().zip(b).fold(0u8, |diff, (x, y)| diff | (x ^ y)) == 0
+}
+
+/// `CX-XXXXX-...`: compact license key made of the payload plus a short
+/// keyed checksum. It is the only format the app issues now; it stays
+/// self-contained so it can be checked offline.
+fn parse_cx3_with(key: &str, secret: &[u8]) -> Option<License> {
+    if secret.is_empty() {
+        return None;
+    }
+    let text: String = key.trim().strip_prefix("CX-")?.chars().filter(|c| *c != '-' && !c.is_whitespace()).collect();
+    let bytes = base32_decode(&text)?;
+    if bytes.len() <= SHORT_TAG {
+        return None;
+    }
+    let (payload, tag) = bytes.split_at(bytes.len() - SHORT_TAG);
+    if !tags_match(&mac(secret, payload), tag) {
+        return None;
+    }
+    license_from_short(payload)
 }
 
 fn decode_license(key: &str) -> Option<String> {
@@ -225,7 +330,6 @@ impl Pro {
             limit: FREE_SECONDS,
             remaining: if pro { FREE_SECONDS } else { FREE_SECONDS.saturating_sub(used) },
             history: store.history.clone(),
-            device: machine_id(),
         }
     }
 
@@ -373,33 +477,6 @@ async fn fetch_revoked() -> Option<std::collections::HashSet<String>> {
     Some(list.into_iter().collect())
 }
 
-/// A license created by the in-app manager, also kept in a local ledger so
-/// the panel can list them later.
-#[derive(Clone, Debug, Serialize, Deserialize)]
-#[serde(rename_all = "camelCase")]
-pub struct Issued {
-    pub id: String,
-    pub name: String,
-    pub key: String,
-    pub machine: Option<String>,
-    pub created: u64,
-    pub expires: Option<u64>,
-    #[serde(default)]
-    pub revoked: bool,
-}
-
-#[derive(Serialize)]
-#[serde(rename_all = "camelCase")]
-pub struct AdminStatus {
-    pub can_sign: bool,
-    pub machine: String,
-    pub issued: Vec<Issued>,
-}
-
-/// Computers allowed to open the license manager, by full machine hash. Add a
-/// line for every computer that should be able to issue licenses.
-const AUTHORIZED_MACHINES: &[&str] = &["f0a179dad8956174475dfff1aaa55620588f3205027c6daf6a0cd966779c498a"];
-
 #[cfg(windows)]
 fn machine_guid() -> Option<String> {
     use windows_sys::Win32::System::Registry::{RegGetValueW, HKEY_LOCAL_MACHINE, RRF_RT_REG_SZ};
@@ -441,96 +518,9 @@ fn machine_hash() -> Option<String> {
     Some(digest.as_ref().iter().map(|b| format!("{b:02x}")).collect())
 }
 
-/// Short, stable id of this computer, shown in the manager.
+/// Short, stable id of this computer, used to bind a license to it.
 pub fn machine_id() -> String {
     machine_hash().map(|hash| hash[..12].to_string()).unwrap_or_default()
-}
-
-fn machine_allowed() -> bool {
-    machine_hash().is_some_and(|hash| AUTHORIZED_MACHINES.contains(&hash.as_str()))
-}
-
-pub fn can_sign() -> bool {
-    admin_key_path().is_file() && machine_allowed()
-}
-
-pub fn admin_key_path() -> PathBuf {
-    let home = std::env::var_os("USERPROFILE")
-        .or_else(|| std::env::var_os("HOME"))
-        .map(PathBuf::from)
-        .unwrap_or_default();
-    home.join(".tauri").join("cryptexa-admin.key")
-}
-
-fn admin_seed() -> Option<[u8; 32]> {
-    let text = fs::read_to_string(admin_key_path()).ok()?;
-    let bytes = base64::engine::general_purpose::STANDARD.decode(text.trim()).ok()?;
-    bytes.try_into().ok()
-}
-
-fn random_id() -> String {
-    let mut bytes = [0u8; 4];
-    let rng = ring::rand::SystemRandom::new();
-    let filled = ring::rand::SecureRandom::fill(&rng, &mut bytes).is_ok();
-    let n = if filled { u32::from_le_bytes(bytes) } else { now_secs() as u32 };
-    (n % 900_000 + 100_000).to_string()
-}
-
-pub fn ledger(path: &std::path::Path) -> Vec<Issued> {
-    fs::read(path).ok().and_then(|bytes| serde_json::from_slice(&bytes).ok()).unwrap_or_default()
-}
-
-/// Creates a time-limited license and records it in the ledger. `machine` is
-/// the recipient's device id (empty = works on any computer), `expires` is a
-/// unix timestamp (None = never).
-pub fn issue(path: &std::path::Path, name: &str, machine: &str, expires: Option<u64>) -> Result<Issued, String> {
-    let name = name.trim();
-    if name.is_empty() || name.len() > 60 {
-        return Err("invalid_name".into());
-    }
-    let machine = machine.trim().trim_start_matches('#').to_ascii_lowercase();
-    if !machine.is_empty() && (machine.len() != 12 || !machine.chars().all(|c| c.is_ascii_hexdigit())) {
-        return Err("invalid_machine".into());
-    }
-    if expires.is_some_and(|exp| exp <= now_secs()) {
-        return Err("invalid_expiry".into());
-    }
-    let seed = admin_seed().ok_or("no_key")?;
-    let pair = ring::signature::Ed25519KeyPair::from_seed_unchecked(&seed).map_err(|_| "no_key")?;
-    let id = random_id();
-    let payload = encode_license(&id, name, Some(machine.as_str()).filter(|m| !m.is_empty()), expires);
-    let signature = pair.sign(&payload);
-    let key = format!(
-        "CX2.{}.{}",
-        base64::engine::general_purpose::URL_SAFE_NO_PAD.encode(&payload),
-        base64::engine::general_purpose::URL_SAFE_NO_PAD.encode(signature.as_ref())
-    );
-    let entry = Issued {
-        id,
-        name: name.to_string(),
-        key,
-        machine: Some(machine).filter(|m| !m.is_empty()),
-        created: now_secs(),
-        expires,
-        revoked: false,
-    };
-    let mut entries = ledger(path);
-    entries.push(entry.clone());
-    if let Some(dir) = path.parent() {
-        let _ = fs::create_dir_all(dir);
-    }
-    fs::write(path, serde_json::to_vec_pretty(&entries).map_err(|e| e.to_string())?).map_err(|e| e.to_string())?;
-    Ok(entry)
-}
-
-/// Marks a license as revoked and returns the ids of every revoked license,
-/// ready to be published as `revoked.json` in the repository.
-pub fn revoke(path: &std::path::Path, id: &str) -> Result<Vec<String>, String> {
-    let mut entries = ledger(path);
-    let entry = entries.iter_mut().find(|entry| entry.id == id).ok_or("not_found")?;
-    entry.revoked = true;
-    fs::write(path, serde_json::to_vec_pretty(&entries).map_err(|e| e.to_string())?).map_err(|e| e.to_string())?;
-    Ok(entries.into_iter().filter(|entry| entry.revoked).map(|entry| entry.id).collect())
 }
 
 #[cfg(test)]
@@ -611,27 +601,84 @@ mod tests {
     }
 
     #[test]
-    fn ids_are_six_digits() {
-        for _ in 0..20 {
-            let id = random_id();
-            assert_eq!(id.len(), 6);
-            assert!(id.chars().all(|c| c.is_ascii_digit()));
-        }
-    }
-
-    #[test]
     fn machine_id_is_a_short_hash() {
         let id = machine_id();
         println!("machine id: {id}");
         assert!(id.is_empty() || (id.len() == 12 && id.chars().all(|c| c.is_ascii_hexdigit())));
     }
 
-    #[test]
-    fn authorized_machines_are_full_hashes() {
-        for machine in AUTHORIZED_MACHINES {
-            assert_eq!(machine.len(), 64);
-            assert!(machine.chars().all(|c| c.is_ascii_hexdigit()));
+    const SHORT_SECRET: &[u8] = b"test-short-key-secret";
+
+    fn base32_encode(bytes: &[u8]) -> String {
+        let mut out = String::new();
+        let mut buffer: u32 = 0;
+        let mut bits = 0;
+        for &byte in bytes {
+            buffer = (buffer << 8) | byte as u32;
+            bits += 8;
+            while bits >= 5 {
+                bits -= 5;
+                out.push(BASE32[((buffer >> bits) & 31) as usize] as char);
+            }
         }
+        if bits > 0 {
+            out.push(BASE32[((buffer << (5 - bits)) & 31) as usize] as char);
+        }
+        out
+    }
+
+    fn short_key(id: &str, machine: Option<&str>, exp: Option<u64>, secret: &[u8]) -> String {
+        let mut payload = vec![SHORT_VERSION];
+        let n: u32 = id.parse().unwrap();
+        payload.extend_from_slice(&n.to_be_bytes()[1..]);
+        let days = exp.map(|e| ((e - LICENSE_EPOCH) / 86_400) as u16).unwrap_or(0);
+        payload.extend_from_slice(&days.to_be_bytes());
+        match machine {
+            Some(machine) => {
+                payload.push(1);
+                payload.extend_from_slice(&hex6(machine).unwrap());
+            }
+            None => payload.push(0),
+        }
+        let tag = mac(secret, &payload);
+        payload.extend_from_slice(&tag);
+        let text = base32_encode(&payload);
+        let groups: Vec<&str> =
+            text.as_bytes().chunks(5).map(|chunk| std::str::from_utf8(chunk).unwrap()).collect();
+        format!("CX-{}", groups.join("-"))
+    }
+
+    #[test]
+    fn short_keys_round_trip() {
+        let key = short_key("145645", Some("f0a179dad895"), Some(1_800_000_000), SHORT_SECRET);
+        assert!(key.len() < 60, "{key}");
+        let license = parse_cx3_with(&key, SHORT_SECRET).unwrap();
+        assert_eq!(license.id.as_deref(), Some("145645"));
+        assert_eq!(license.machine.as_deref(), Some("f0a179dad895"));
+        assert_eq!(license.exp, Some(LICENSE_EPOCH + (1_800_000_000 - LICENSE_EPOCH) / 86_400 * 86_400));
+        assert!(parse_cx3_with(&key, b"another-secret").is_none());
+        assert!(parse_cx3_with("CX-00000", SHORT_SECRET).is_none());
+        assert!(parse_cx3_with(&key, b"").is_none());
+    }
+
+    #[test]
+    fn short_keys_reject_tampering() {
+        let key = short_key("145645", None, None, SHORT_SECRET);
+        let mut chars: Vec<char> = key.chars().collect();
+        let index = chars.iter().rposition(|c| *c != '-').unwrap();
+        chars[index] = if chars[index] == '0' { '1' } else { '0' };
+        let tampered: String = chars.into_iter().collect();
+        assert!(parse_cx3_with(&tampered, SHORT_SECRET).is_none());
+    }
+
+    #[test]
+    fn short_keys_match_the_issue_script() {
+        // node scripts/issue-license.mjs --id 145645 --machine f0a179dad895
+        const KEY: &str = "CX-0C13H-V8000-0Z18B-SVBC9-BGPB6-KC853-JF09H-S52XP";
+        let license = parse_cx3_with(KEY, SHORT_SECRET).unwrap();
+        assert_eq!(license.id.as_deref(), Some("145645"));
+        assert_eq!(license.machine.as_deref(), Some("f0a179dad895"));
+        assert_eq!(license.exp, None);
     }
 
     #[test]

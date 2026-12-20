@@ -261,18 +261,9 @@ export function mockBackend(): Backend {
     async proStatus() {
       return pro;
     },
-    async adminStatus() {
-      return { canSign: false, machine: "000000000000", issued: [] };
-    },
-    async adminCreateLicense() {
-      throw new Error("no_key");
-    },
-    async adminRevoke() {
-      throw new Error("no_key");
-    },
     async activateLicense(key) {
       await new Promise((resolve) => window.setTimeout(resolve, 400));
-      if (!key.trim().startsWith("CX1.")) throw new Error("invalid_license");
+      if (!key.trim().startsWith("CX-")) throw new Error("invalid_license");
       pro = { pro: true, name: "Demo User", expires: null, used: pro.used, limit: pro.limit, remaining: pro.limit, history: pro.history };
       proHandlers.forEach((handler) => handler(pro));
       return pro;

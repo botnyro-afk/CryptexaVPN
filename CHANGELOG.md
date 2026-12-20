@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.0.9
+
+- License keys are much shorter now (`CX-XXXXX-...`): a compact payload with the expiry date and optional machine binding, plus a short checksum.
+- The license manager is no longer part of the app; licenses are created with `node scripts/issue-license.mjs` (see README).
+- The Pro section only shows the remaining time bar and the license entry.
+
 ## 1.0.8
 
 - License keys are much shorter (compact binary payload) and can be bound to the recipient's machine id; the device id is shown in the Pro section and copies with one click.

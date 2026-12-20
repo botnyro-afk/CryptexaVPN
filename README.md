@@ -107,18 +107,18 @@ Releasing a new version:
 2. Add the notes for the version to `CHANGELOG.md`.
 3. Run the **Build** workflow from the Actions tab (`workflow_dispatch`). It tests on all three systems, builds Windows, macOS and Linux bundles, signs them, uploads them to a draft release and publishes it.
 
-The workflow needs one repository secret: `TAURI_SIGNING_PRIVATE_KEY` (the updater private key; its password is currently empty). The matching public key is in `src-tauri/tauri.conf.json` under `plugins.updater.pubkey`. If you generate a new key with `npm run tauri signer generate`, replace the public key there as well, or existing installs will not accept your updates.
+The workflow needs two repository secrets: `TAURI_SIGNING_PRIVATE_KEY` (the updater private key; its password is currently empty) and `LICENSE_SECRET` (the shared secret used to check short Pro license keys). The matching updater public key is in `src-tauri/tauri.conf.json` under `plugins.updater.pubkey`. If you generate a new key with `npm run tauri signer generate`, replace the public key there as well, or existing installs will not accept your updates.
 
 ## Pro licenses
 
 The free plan allows 3 hours of connection per day; the counter resets at midnight UTC and is stored in `pro.json` next to the settings. Pro is unlocked with a license key under Settings > Pro.
 
-- The public key that verifies licenses is `LICENSE_PUBKEY` in `src-tauri/src/pro.rs`. Only the matching private key can issue licenses.
-- Create the key pair once and keep the private key secret:
-  `npm run tauri signer generate -- -w %USERPROFILE%\.tauri\cryptexa-license.key --ci`
+- Keys are short (`CX-XXXXX-...`) and checked offline with a shared secret (HMAC). The secret is never committed: CI reads the `LICENSE_SECRET` repository secret, and local builds read `~/.tauri/cryptexa-license-hmac.key`.
+- Keep the secret safe: anyone who has it can create Pro licenses.
 - Issue a license for a customer:
-  `node scripts/issue-license.mjs "Customer Name" --days 365`
-- License keys can also be created from inside the app (Settings > Pro > License manager) on an authorized computer. The manager is bound to the computer's machine id (a hash of the OS machine identifier, allowlisted in `AUTHORIZED_MACHINES` in `src-tauri/src/pro.rs`) and needs the signing seed at `~/.tauri/cryptexa-admin.key`.
+  `node scripts/issue-license.mjs --days 365`
+  Add `--machine <device id>` to bind it to one computer, or `--id <number>` to pick the id yourself.
+- To turn a license off remotely, add its id to `revoked.json` in the repository root. Running apps check that list every 15 minutes and drop a revoked license.
 
 Keys are checked offline, so like any local check they can be bypassed by patching the binary. They are a convenience gate, not hard DRM.
 
@@ -275,7 +275,7 @@ docs/                    Website (GitHub Pages), live demo and social preview
 langs/                   Website translations, one JSON file per language
 scripts/build-site.mjs   Builds the website pages from langs/
 scripts/set-version.mjs  Sets the version in package.json, tauri.conf.json and Cargo.toml
-scripts/issue-license.mjs  Signs a Pro license key with the license private key
+scripts/issue-license.mjs  Creates a short Pro license key
 ```
 
 ## Translations

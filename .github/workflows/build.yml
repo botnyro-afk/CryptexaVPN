@@ -140,6 +140,7 @@ jobs:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
           TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ""
+          CRYPTEXA_LICENSE_SECRET: ${{ secrets.LICENSE_SECRET }}
         with:
           args: ${{ matrix.args }}
           releaseId: ${{ needs.release.outputs.id }}
