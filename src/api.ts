@@ -39,6 +39,8 @@ function tauriBackend(): Backend {
     installUpdate: () => invoke("install_update"),
     openDiscord: () => invoke("open_discord"),
     openRepository: () => invoke("open_repository"),
+    openCommunity: () => invoke("open_community"),
+    siteIcon: (domain) => invoke("site_icon", { domain }),
     reportIssue: () => invoke("report_issue"),
     diagnostics: () => invoke("diagnostics"),
     onUpdate: (handler) => {

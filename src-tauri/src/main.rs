@@ -9,6 +9,7 @@ mod controller;
 mod diag;
 mod engine;
 mod i18n;
+mod icons;
 mod log;
 mod network;
 mod notify;
@@ -98,6 +99,8 @@ fn main() {
             commands::activate_license,
             commands::open_discord,
             commands::open_repository,
+            commands::open_community,
+            commands::site_icon,
             commands::report_issue,
             commands::diagnostics,
             commands::test_all,

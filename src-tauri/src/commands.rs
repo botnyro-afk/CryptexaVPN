@@ -16,6 +16,7 @@ type Ctl<'a> = State<'a, Arc<Controller>>;
 pub struct TargetInfo {
     id: &'static str,
     name: &'static str,
+    domain: &'static str,
 }
 
 #[derive(Serialize)]
@@ -38,6 +39,27 @@ pub fn open_repository() -> Result<(), String> {
 #[tauri::command]
 pub fn report_issue() -> Result<(), String> {
     crate::apps::open_url(&format!("{}/issues/new", crate::apps::REPOSITORY))
+}
+
+#[tauri::command]
+pub fn open_community() -> Result<(), String> {
+    crate::apps::open_url(crate::apps::COMMUNITY)
+}
+
+/// The icon of a site, as a data URL. Fetched once from the site itself and
+/// then served from the app cache.
+#[tauri::command]
+pub async fn site_icon(domain: String, app: AppHandle) -> Option<String> {
+    let domain = crate::catalog::normalize_domain(&domain)?;
+    let dir = app.path().app_cache_dir().ok()?.join("icons");
+    let cached = dir.join(format!("{domain}.icon"));
+    if let Ok(bytes) = std::fs::read(&cached) {
+        return crate::icons::data_url(&bytes);
+    }
+    let bytes = crate::icons::fetch(&domain).await?;
+    let _ = std::fs::create_dir_all(&dir);
+    let _ = std::fs::write(&cached, &bytes);
+    crate::icons::data_url(&bytes)
 }
 
 #[tauri::command]
@@ -132,7 +154,10 @@ pub fn init(language: String, app: AppHandle, controller: Ctl<'_>) -> Snapshot {
     Snapshot {
         status: controller.status(),
         settings: controller.settings(),
-        targets: catalog::TARGETS.iter().map(|t| TargetInfo { id: t.id, name: t.name }).collect(),
+        targets: catalog::TARGETS
+            .iter()
+            .map(|t| TargetInfo { id: t.id, name: t.name, domain: t.domains.first().copied().unwrap_or_default() })
+            .collect(),
         platform: std::env::consts::OS,
         version: env!("CARGO_PKG_VERSION"),
         update: updater::available(&app),

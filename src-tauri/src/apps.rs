@@ -33,6 +33,7 @@ pub fn relaunch_discord(port: u16) -> Result<(), String> {
 }
 
 pub const REPOSITORY: &str = "https://github.com/botnyro-afk/CryptexaVPN";
+pub const COMMUNITY: &str = "https://discord.gg/49hW7HU285";
 
 pub fn open_repository() -> Result<(), String> {
     open_url(REPOSITORY)

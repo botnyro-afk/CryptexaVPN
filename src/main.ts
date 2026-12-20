@@ -111,6 +111,8 @@ const ui = {
   excludedTitle: byId("lbl-excluded"),
   excludedHint: byId("lbl-excluded-hint"),
   excludedTiles: byId("excluded-tiles"),
+  targets: byId("targets"),
+  community: byId<HTMLButtonElement>("btn-community"),
   excludedForm: byId<HTMLFormElement>("excluded-form"),
   excludedInput: byId<HTMLInputElement>("excluded-input"),
   excludedButton: byId<HTMLButtonElement>("btn-excluded"),
@@ -231,15 +233,85 @@ function renderTrials() {
   ui.trials.replaceChildren(...rows);
 }
 
+const siteIcons = new Map<string, string | null>();
+
+function iconFor(domain: string, refresh: () => void): string | null {
+  if (!siteIcons.has(domain)) {
+    siteIcons.set(domain, null);
+    void backend
+      .siteIcon(domain)
+      .then((url) => {
+        siteIcons.set(domain, url);
+        if (url) refresh();
+      })
+      .catch(() => {});
+  }
+  return siteIcons.get(domain) ?? null;
+}
+
+function iconElement(domain: string, refresh: () => void): HTMLElement {
+  const span = document.createElement("span");
+  span.className = "site-icon";
+  const url = iconFor(domain, refresh);
+  if (url) {
+    const img = document.createElement("img");
+    img.src = url;
+    img.alt = "";
+    span.append(img);
+  } else {
+    span.textContent = domain.replace(/^www\./, "").charAt(0).toUpperCase();
+  }
+  return span;
+}
+
 function renderExcluded() {
   const s = text();
   ui.excludedTiles.replaceChildren(
     ...settings.excluded.map((domain) => {
-      const button = option(domain, true, "remove", () => void save({ excluded: settings.excluded.filter((d) => d !== domain) }));
-      button.title = `${s.remove} ${domain}`;
-      return button;
+      const row = document.createElement("div");
+      row.className = "excluded";
+      const name = document.createElement("span");
+      name.className = "excluded-name";
+      name.textContent = domain;
+      const remove = document.createElement("button");
+      remove.className = "excluded-remove";
+      remove.type = "button";
+      remove.title = `${s.remove} ${domain}`;
+      remove.setAttribute("aria-label", `${s.remove} ${domain}`);
+      remove.innerHTML = REMOVE_ICON;
+      remove.addEventListener("click", () => void save({ excluded: settings.excluded.filter((d) => d !== domain) }));
+      row.append(iconElement(domain, renderExcluded), name, remove);
+      return row;
     }),
   );
+}
+
+function targetChip(label: string, domain: string, active: boolean, onClick: (() => void) | null): HTMLElement {
+  const chip = document.createElement("button");
+  chip.type = "button";
+  chip.className = "target";
+  chip.classList.toggle("active", active);
+  chip.title = label;
+  chip.setAttribute("aria-pressed", String(active));
+  if (!onClick) chip.disabled = true;
+  const name = document.createElement("span");
+  name.className = "target-name";
+  name.textContent = label;
+  chip.append(iconElement(domain, renderTargets), name);
+  if (onClick) chip.addEventListener("click", onClick);
+  return chip;
+}
+
+function renderTargets() {
+  const presets = snapshot.targets.map((target) => {
+    const active = settings.targets.includes(target.id);
+    return targetChip(target.name, target.domain, active, () => {
+      const targets = active ? settings.targets.filter((id) => id !== target.id) : [...settings.targets, target.id];
+      void save({ targets });
+    });
+  });
+  const custom = settings.custom.map((domain) => targetChip(domain, domain, true, null));
+  ui.targets.replaceChildren(...presets, ...custom);
 }
 
 function renderAdvice() {
@@ -585,6 +657,8 @@ function renderSettings() {
   ui.limits.textContent = s.limits;
   if (!ui.diagnostics.classList.contains("done")) ui.diagnostics.textContent = s.copyDiagnostics;
   ui.report.textContent = s.reportIssue;
+  ui.community.textContent = s.community;
+  renderTargets();
 }
 
 function renderUpdate() {
@@ -845,6 +919,7 @@ function bind() {
   ui.starLater.addEventListener("click", () => closeStar("later"));
   ui.starNever.addEventListener("click", () => closeStar("never"));
   ui.report.addEventListener("click", () => void backend.reportIssue());
+  ui.community.addEventListener("click", () => void backend.openCommunity());
   ui.diagnostics.addEventListener("click", async () => {
     const s = text();
     try {

@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.0.4
+
+- The excluded sites list shows each site's own icon, fetched from the site and cached.
+- The main screen shows the test sites as logo chips, so you can pick which ones to open before connecting.
+- A Discord community button (Settings > Advanced > Help) opens https://discord.gg/49hW7HU285.
+
 ## 1.0.3
 
 - macOS and Linux packages are now built by CI and published next to the Windows installer, and `latest.json` covers every platform.

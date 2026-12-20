@@ -80,6 +80,7 @@ export interface TrialProgress {
 export interface TargetInfo {
   id: string;
   name: string;
+  domain: string;
 }
 
 export interface Snapshot {
@@ -133,6 +134,8 @@ export interface Backend {
   installUpdate(): Promise<void>;
   openDiscord(): Promise<void>;
   openRepository(): Promise<void>;
+  openCommunity(): Promise<void>;
+  siteIcon(domain: string): Promise<string | null>;
   reportIssue(): Promise<void>;
   diagnostics(): Promise<string>;
   onUpdate(handler: (update: UpdateInfo) => void): void;

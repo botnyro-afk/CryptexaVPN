@@ -209,6 +209,7 @@ const en = {
   copied: "Copied",
   copyFailed: "Could not copy",
   reportIssue: "Report a problem",
+  community: "Join our Discord",
 };
 
 type Strings = typeof en;
@@ -422,6 +423,7 @@ const tr: Strings = {
   copied: "Kopyalandı",
   copyFailed: "Kopyalanamadı",
   reportIssue: "Sorun bildir",
+  community: "Discord topluluğumuza katıl",
 };
 
 const ru: Strings = {
@@ -633,6 +635,7 @@ const ru: Strings = {
   copied: "Скопировано",
   copyFailed: "Не удалось скопировать",
   reportIssue: "Сообщить о проблеме",
+  community: "Наш Discord",
 };
 
 const de: Strings = {
@@ -843,6 +846,7 @@ const de: Strings = {
   copied: "Kopiert",
   copyFailed: "Kopieren fehlgeschlagen",
   reportIssue: "Problem melden",
+  community: "Discord-Community",
 };
 
 const zh: Strings = {
@@ -1053,6 +1057,7 @@ const zh: Strings = {
   copied: "已复制",
   copyFailed: "复制失败",
   reportIssue: "报告问题",
+  community: "加入 Discord 社区",
 };
 
 const ar: Strings = {
@@ -1263,6 +1268,7 @@ const ar: Strings = {
   copied: "تم النسخ",
   copyFailed: "تعذّر النسخ",
   reportIssue: "الإبلاغ عن مشكلة",
+  community: "انضم إلى Discord",
 };
 
 const fa: Strings = {
@@ -1473,6 +1479,7 @@ const fa: Strings = {
   copied: "کپی شد",
   copyFailed: "کپی نشد",
   reportIssue: "گزارش مشکل",
+  community: "کانال Discord",
 };
 
 const dictionaries: Record<Language, Strings> = { en, tr, ru, de, zh, ar, fa };

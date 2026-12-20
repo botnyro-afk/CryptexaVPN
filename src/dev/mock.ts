@@ -139,10 +139,10 @@ export function mockBackend(): Backend {
         status,
         settings,
         targets: [
-          { id: "discord", name: "Discord" },
-          { id: "youtube", name: "YouTube" },
-          { id: "roblox", name: "Roblox" },
-          { id: "wattpad", name: "Wattpad" },
+          { id: "discord", name: "Discord", domain: "discord.com" },
+          { id: "youtube", name: "YouTube", domain: "youtube.com" },
+          { id: "roblox", name: "Roblox", domain: "roblox.com" },
+          { id: "wattpad", name: "Wattpad", domain: "wattpad.com" },
         ],
         platform: params.get("platform") ?? "windows",
         version: pkg.version,
@@ -283,6 +283,12 @@ export function mockBackend(): Backend {
     },
     async openRepository() {
       window.open("https://github.com/botnyro-afk/CryptexaVPN", "_blank");
+    },
+    async openCommunity() {
+      window.open("https://discord.gg/49hW7HU285", "_blank");
+    },
+    async siteIcon() {
+      return null;
     },
   };
 }
