@@ -1,0 +1,142 @@
+{
+  "code": "tr",
+  "name": "Türkçe",
+  "locale": "tr_TR",
+  "appLang": "tr",
+  "title": "Cryptexa: Discord ve engelli sitelere tek tıkla giriş (GoodbyeDPI arayüzü)",
+  "description": "Cryptexa, internet sağlayıcının engellediği Discord ve diğer sitelere tek tıkla erişim sağlar. Windows, macOS ve Linux için ücretsiz, açık kaynak GoodbyeDPI arayüzü ve alternatifi. VPN değildir, hız kaybı yok.",
+  "ogTitle": "Cryptexa: engelli sitelere tek tıkla giriş",
+  "ogDescription": "Ağın için çalışan ayarı kendisi bulur, operatör engeli değiştirirse kendini düzeltir. Windows, macOS ve Linux. Açık kaynak, VPN değil.",
+  "nav": {
+    "features": "Özellikler",
+    "faq": "Sorular",
+    "language": "Dil"
+  },
+  "hero": {
+    "title": "Engelli sitelere<br /><span>tek tıkla</span> gir.",
+    "lead": "Cryptexa, internet sağlayıcının engellediği Discord ve diğer sitelere erişim sağlar. Ağın için çalışan ayarı kendisi bulur, operatör engeli değiştirirse kendini düzeltir. VPN yok, hesap yok, hız kaybı yok.",
+    "download": "Cryptexa'ı indir",
+    "downloadFor": {
+      "windows": "Windows için indir",
+      "macos": "macOS için indir",
+      "linux": "Linux için indir"
+    },
+    "allDownloads": "Tüm indirmeler",
+    "meta": "Windows, macOS ve Linux · Ücretsiz ve açık kaynak",
+    "metaWithVersion": "Son sürüm {version} · Windows, macOS ve Linux · Ücretsiz ve açık kaynak",
+    "demoHint": "Dene: bu uygulamanın gerçek arayüzü. Butona bas ya da ayarları aç.",
+    "demoTitle": "Cryptexa canlı demo"
+  },
+  "features": {
+    "title": "Her şey kendiliğinden",
+    "lead": "Türkiye'de Discord gibi siteler DPI (derin paket incelemesi) ile engelleniyor: filtre, bilgisayarının gönderdiği ilk paketteki site adını okuyup bağlantıyı kesiyor. Cryptexa bu paketi filtrenin okuyamayacağı şekilde gönderir; trafiğin yine doğrudan gerçek sunucuya gider.",
+    "items": [
+      {
+        "title": "Tek buton",
+        "text": "Hazır ayarları tek tek dener, sitelerin gerçekten açıldığını kontrol eder ve çalışan ilk ayarı tutar. .cmd dosyası seçmekle uğraşmazsın."
+      },
+      {
+        "title": "Kendini düzeltir",
+        "text": "45 saniyede bir bağlantıyı kontrol eder. Operatör engeli değiştirirse, bilgisayar uykudan uyanınca ya da ağ değişince başka ayara geçer."
+      },
+      {
+        "title": "Her site",
+        "text": "Sadece Discord değil; YouTube, Roblox, Wattpad ve eklediğin her alan adı. İstersen sadece listendeki sitelere uygular."
+      },
+      {
+        "title": "DNS koruması",
+        "text": "Operatörün DNS'i atlanır, sahte cevaplar seni engel sayfasına yönlendiremez."
+      },
+      {
+        "title": "Tanılama",
+        "text": "Debug modu ağını, DNS'i ve her siteyi adım adım kontrol eder, bir şey açılmıyorsa nedenini açık Türkçe ile söyler."
+      },
+      {
+        "title": "Arka planda çalışır",
+        "text": "Tepsi simgesi, sistemle başlatma, bildirimler ve imzalı otomatik güncellemeler. Türkçe, İngilizce ve Rusça; açık ve koyu tema."
+      }
+    ]
+  },
+  "steps": {
+    "title": "Üç adım",
+    "lead": "Komut satırı yok, script yok, öğrenilecek ayar yok.",
+    "items": [
+      {
+        "title": "İndir ve kur",
+        "text": "Son sürümden Windows kurulumunu, macOS uygulamasını ya da Linux paketini indir."
+      },
+      {
+        "title": "Butona bas",
+        "text": "Cryptexa ayarlarını senin ağında dener. Genelde birkaç saniye sürer."
+      },
+      {
+        "title": "Sitelerini kullan",
+        "text": "Pencereyi kapat; Cryptexa tepside çalışmaya devam eder, gerekirse kendisi yeniden bağlanır."
+      }
+    ]
+  },
+  "gallery": {
+    "title": "Sade bir uygulama",
+    "lead": "Tek pencere, tek buton. Ayarlar ihtiyacın olana kadar karşına çıkmaz.",
+    "captions": [
+      "Kapalı",
+      "Ayar aranıyor",
+      "Ayarlar",
+      "Debug modu"
+    ]
+  },
+  "platforms": {
+    "title": "Desteklenenler",
+    "items": [
+      "Windows 10 ve 11, 64 bit. GoodbyeDPI ve WinDivert sürücüsünü kullanır; bütün uygulamalarda çalışır.",
+      "macOS 11 ve sonrası, Apple Silicon ve Intel. Sistem proxy'si üzerinden kendi Rust motoru.",
+      "Debian, Ubuntu, Kali ve diğerleri (.deb veya AppImage). macOS ile aynı motor, root gerekmez."
+    ],
+    "note": "Superonline dahil Türk operatörlerinde test edildi. Rusya ve diğer ülkeler genel ayar listesiyle desteklenir."
+  },
+  "faq": {
+    "title": "Sık sorulanlar",
+    "items": [
+      {
+        "q": "Cryptexa bir VPN mi?",
+        "a": "Hayır. Trafiğin doğrudan gerçek siteye gider. Cryptexa sadece bağlantının ilk paketini operatörün filtresinin okuyamayacağı şekilde gönderir. IP adresin değişmez, hız kaybı olmaz. VPN olmadığı için hangi sitelere girdiğini operatörden de gizlemez."
+      },
+      {
+        "q": "GoodbyeDPI'dan farkı ne?",
+        "a": "Windows'ta Cryptexa arka planda GoodbyeDPI kullanır ama hangi .cmd dosyasını çalıştıracağını sen seçmezsin. Ayarları tek tek dener, sitelerin açıldığını kontrol eder, çalışanı tutar ve operatör engeli değiştirirse başka ayara geçer. macOS ve Linux'ta da kendi motoruyla çalışır."
+      },
+      {
+        "q": "Discord hâlâ açılmıyor, ne yapayım?",
+        "a": "Cryptexa Bağlı yazdıktan sonra Discord'u tepsiden tamamen kapatıp yeniden aç. Yine açılmazsa Ayarlar'dan Debug modunu açıp Tanılama çalıştır'a bas. Rapor, sorunun DNS mi, operatör engeli mi, antivirüs mü yoksa Discord'un kendisi mi olduğunu söyler."
+      },
+      {
+        "q": "Kaspersky kuruluyken çalışır mı?",
+        "a": "Hayır. Kaspersky, GoodbyeDPI'ın da kullandığı WinDivert sürücüsünü engeller. Windows'ta Cryptexa'ın çalışması için Kaspersky'nin tamamen kaldırılması gerekir; devre dışı bırakmak yetmez."
+      },
+      {
+        "q": "\"Windows bilgisayarınızı korudu\" uyarısı çıkıyor.",
+        "a": "Kurulum dosyası henüz kod imzalı değil. Ek bilgi'ye, sonra Yine de çalıştır'a tıkla. macOS'ta Sistem Ayarları, Gizlilik ve Güvenlik bölümünden Yine de Aç de."
+      },
+      {
+        "q": "Sitelerde \"Bağlantınız gizli değil\" hatası çıkıyor, ne yapmalıyım?",
+        "a": "Tarayıcın kendi Güvenli DNS'ini kullanıyor ve Cryptexa'ı atlıyor. Tarayıcının gizlilik ayarlarından Güvenli DNS'i (DNS over HTTPS) kapat. Debug ekranı bir tarayıcıda bu açıksa seni uyarır."
+      },
+      {
+        "q": "Cryptexa Çin'de veya İran'da çalışır mı?",
+        "a": "Kısmen. Cryptexa DPI filtresini ve DNS engelini aşar ama IP adresinden engellenmiş siteleri açamaz. Bu Çin, İran ve Türkmenistan'da yaygın; oralarda yurt dışında bir VPN veya proxy sunucusu gerekir. Tanılama, bir site IP'den engelliyse bunu söyler."
+      },
+      {
+        "q": "Ücretli mi?",
+        "a": "Hayır. Cryptexa GPL-3.0 lisanslı, ücretsiz ve açık kaynaktır. Hesap, reklam ya da veri toplama yok."
+      }
+    ]
+  },
+  "footer": {
+    "disclaimer": "Cryptexa eğitim, araştırma ve kişisel kullanım için yapılmış genel amaçlı bir ağ aracıdır. Bulunduğun yerdeki yasalara uymak senin sorumluluğundadır.",
+    "source": "Kaynak kod",
+    "changelog": "Değişiklikler",
+    "report": "Sorun bildir",
+    "translate": "Çeviriye katkı ver",
+    "madeBy": "Geliştiren"
+  }
+}

@@ -1,0 +1,304 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Cryptexa</title>
+    <script type="module" crossorigin src="./assets/index-BfQ8h15A.js"></script>
+    <link rel="stylesheet" crossorigin href="./assets/index-CJeoWXIi.css">
+  </head>
+  <body>
+    <div class="app" id="app" data-phase="off">
+      <header class="titlebar" data-tauri-drag-region>
+        <div class="brand" data-tauri-drag-region>
+          <span class="mark">
+            <img src="./assets/logo-C7nDWWdw.png" alt="" />
+          </span>
+          <span class="name" data-tauri-drag-region>Cryptexa</span>
+          <span class="pro-pill" id="pro-pill" hidden>PRO</span>
+        </div>
+        <div class="actions">
+          <button class="icon-btn" id="btn-settings" type="button">
+            <svg viewBox="0 0 24 24" aria-hidden="true">
+              <path d="M4 7h9M17 7h3M4 17h3M11 17h9" />
+              <circle cx="15" cy="7" r="2" />
+              <circle cx="9" cy="17" r="2" />
+            </svg>
+          </button>
+          <button class="icon-btn" id="btn-hide" type="button">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 12h12" /></svg>
+          </button>
+        </div>
+      </header>
+
+      <main class="home">
+        <div class="dial">
+          <div class="halo"></div>
+          <span class="pulse"></span>
+          <span class="pulse late"></span>
+          <svg class="ring" viewBox="0 0 200 200" aria-hidden="true"><circle cx="100" cy="100" r="98" /></svg>
+          <svg class="spinner" viewBox="0 0 200 200" aria-hidden="true"><path d="M100 2A98 98 0 0 1 198 100" /></svg>
+          <button class="power" id="btn-power" type="button">
+            <svg viewBox="0 0 24 24" aria-hidden="true">
+              <path d="M12 3.5v8" />
+              <path d="M6.7 6.6a7.5 7.5 0 1 0 10.6 0" />
+            </svg>
+          </button>
+        </div>
+        <h1 class="status" id="status-title" aria-live="polite"></h1>
+        <p class="detail" id="status-detail" aria-live="polite"></p>
+        <p class="profile" id="status-profile"></p>
+        <p class="profile" id="status-proxy" hidden></p>
+        <div class="logview" id="logview" hidden></div>
+        <button class="pill" id="btn-discord" type="button" hidden></button>
+        <p class="stats" id="stats" hidden></p>
+      </main>
+
+      <div class="update" id="update" hidden>
+        <span id="update-text"></span>
+        <button class="update-btn" id="btn-update" type="button"></button>
+        <p class="notes" id="update-notes" hidden></p>
+      </div>
+
+      <footer class="footer">
+        <label class="row">
+          <span id="lbl-autostart"></span>
+          <input class="switch" id="chk-autostart" type="checkbox" />
+        </label>
+      </footer>
+
+      <section class="sheet" id="sheet" aria-hidden="true">
+        <div class="sheet-head">
+          <button class="icon-btn" id="btn-back" type="button">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 18l-6-6 6-6" /></svg>
+          </button>
+          <h2 id="lbl-settings"></h2>
+        </div>
+
+        <div class="sheet-body">
+          <p class="pending" id="lbl-pending"></p>
+
+          <details class="acc" id="acc-pro">
+            <summary>
+              <span id="lbl-pro"></span>
+              <span class="val"><span id="val-pro"></span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9l6 6 6-6" /></svg></span>
+            </summary>
+            <div class="acc-body">
+              <div class="pro-meter">
+                <span class="pro-track"><span class="pro-fill" id="pro-fill"></span></span>
+                <span class="pro-left" id="pro-left"></span>
+              </div>
+              <div class="pro-history" id="pro-history" hidden></div>
+              <p class="hint" id="lbl-pro-hint"></p>
+              <p class="pro-name" id="pro-name" hidden></p>
+              <div id="pro-activate">
+                <h3 id="lbl-license"></h3>
+                <form class="add" id="license-form" autocomplete="off">
+                  <input id="license-input" type="text" spellcheck="false" />
+                  <button class="add-btn" id="btn-license" type="submit">
+                    <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5" /></svg>
+                  </button>
+                </form>
+              </div>
+            </div>
+          </details>
+
+          <details class="acc" id="acc-region">
+            <summary>
+              <span id="lbl-region"></span>
+              <span class="val"><span id="val-region"></span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9l6 6 6-6" /></svg></span>
+            </summary>
+            <div class="acc-body">
+              <p class="hint" id="lbl-region-hint"></p>
+              <div class="options" id="region"></div>
+            </div>
+          </details>
+
+          <details class="acc" id="acc-language">
+            <summary>
+              <span id="lbl-language"></span>
+              <span class="val"><span id="val-language"></span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9l6 6 6-6" /></svg></span>
+            </summary>
+            <div class="acc-body">
+              <p class="hint" id="lbl-language-hint"></p>
+              <div class="options" id="language"></div>
+            </div>
+          </details>
+
+          <details class="acc" id="acc-theme">
+            <summary>
+              <span id="lbl-theme"></span>
+              <span class="val"><span id="val-theme"></span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9l6 6 6-6" /></svg></span>
+            </summary>
+            <div class="acc-body">
+              <p class="hint" id="lbl-theme-hint"></p>
+              <div class="options" id="theme"></div>
+            </div>
+          </details>
+
+          <details class="acc" id="acc-vpn">
+            <summary>
+              <span id="lbl-vpn"></span>
+              <span class="val"><span id="val-vpn"></span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9l6 6 6-6" /></svg></span>
+            </summary>
+            <div class="acc-body">
+              <label class="toggle">
+                <span id="lbl-vpn-toggle"></span>
+                <input class="switch" id="chk-vpn" type="checkbox" />
+              </label>
+              <p class="hint" id="lbl-vpn-hint"></p>
+            </div>
+          </details>
+
+          <details class="acc" id="acc-notifications">
+            <summary>
+              <span id="lbl-notifications"></span>
+              <span class="val"><span id="val-notifications"></span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9l6 6 6-6" /></svg></span>
+            </summary>
+            <div class="acc-body">
+              <label class="toggle">
+                <span id="lbl-notify-toggle"></span>
+                <input class="switch" id="chk-notifications" type="checkbox" />
+              </label>
+              <p class="hint" id="lbl-notifications-hint"></p>
+            </div>
+          </details>
+
+          <details class="acc" id="acc-debug">
+            <summary>
+              <span id="lbl-debug"></span>
+              <span class="val"><span id="val-debug"></span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9l6 6 6-6" /></svg></span>
+            </summary>
+            <div class="acc-body">
+              <label class="toggle">
+                <span id="lbl-debug-toggle"></span>
+                <input class="switch" id="chk-debug" type="checkbox" />
+              </label>
+              <p class="hint" id="lbl-debug-hint"></p>
+              <div class="tools">
+                <button class="tool primary" id="btn-run-diag" type="button"></button>
+                <button class="tool" id="btn-test-all" type="button"></button>
+              </div>
+              <div class="report" id="trials" hidden></div>
+              <div class="tools">
+                <button class="tool" id="btn-copy-report" type="button" disabled></button>
+                <button class="tool" id="btn-save-report" type="button" disabled></button>
+                <button class="tool" id="btn-clear-logs" type="button"></button>
+              </div>
+              <div class="report" id="report" hidden></div>
+              <div class="advice" id="advice" hidden></div>
+            </div>
+          </details>
+
+          <details class="acc" id="acc-updates">
+            <summary>
+              <span id="lbl-updates"></span>
+              <span class="val"><span id="val-updates"></span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9l6 6 6-6" /></svg></span>
+            </summary>
+            <div class="acc-body">
+              <p class="hint" id="lbl-updates-hint"></p>
+              <label class="toggle">
+                <span id="lbl-beta"></span>
+                <input class="switch" id="chk-beta" type="checkbox" />
+              </label>
+              <p class="hint" id="lbl-beta-hint"></p>
+              <div class="tools">
+                <button class="tool primary" id="btn-check-update" type="button"></button>
+                <button class="tool" id="btn-update-now" type="button" hidden></button>
+              </div>
+              <p class="hint" id="update-check-result" hidden></p>
+            </div>
+          </details>
+
+          <details class="acc" id="advanced">
+            <summary>
+              <span id="lbl-advanced"></span>
+              <span class="val"><span id="val-advanced"></span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9l6 6 6-6" /></svg></span>
+            </summary>
+            <div class="acc-body">
+              <label class="toggle">
+                <span id="lbl-selective"></span>
+                <input class="switch" id="chk-selective" type="checkbox" />
+              </label>
+              <p class="hint" id="lbl-selective-hint"></p>
+              <h3 id="lbl-sites"></h3>
+              <p class="hint" id="lbl-sites-hint"></p>
+              <div class="options" id="site-tiles"></div>
+              <form class="add" id="add-form" autocomplete="off">
+                <input id="add-input" type="text" spellcheck="false" />
+                <button class="add-btn" id="btn-add" type="submit">
+                  <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 6v12M6 12h12" /></svg>
+                </button>
+              </form>
+              <div id="win-dns-box" hidden>
+                <h3 id="lbl-win-dns"></h3>
+                <p class="hint" id="lbl-win-dns-hint"></p>
+                <div class="options" id="win-dns"></div>
+              </div>
+              <div id="doh-box" hidden>
+                <h3 id="lbl-doh"></h3>
+                <p class="hint" id="lbl-doh-hint"></p>
+                <form class="add" id="doh-form" autocomplete="off">
+                  <input id="doh-input" type="text" spellcheck="false" />
+                  <button class="add-btn" id="btn-doh" type="submit">
+                    <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5" /></svg>
+                  </button>
+                </form>
+              </div>
+              <h3 id="lbl-profile"></h3>
+              <p class="hint" id="lbl-profile-hint"></p>
+              <form class="add" id="profile-form" autocomplete="off">
+                <input id="profile-input" type="text" spellcheck="false" />
+                <button class="add-btn" id="btn-profile" type="submit">
+                  <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5" /></svg>
+                </button>
+              </form>
+              <div id="excluded-box" hidden>
+                <h3 id="lbl-excluded"></h3>
+                <p class="hint" id="lbl-excluded-hint"></p>
+                <div class="options" id="excluded-tiles"></div>
+                <form class="add" id="excluded-form" autocomplete="off">
+                  <input id="excluded-input" type="text" spellcheck="false" />
+                  <button class="add-btn" id="btn-excluded" type="submit">
+                    <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 6v12M6 12h12" /></svg>
+                  </button>
+                </form>
+              </div>
+              <h3 id="lbl-help"></h3>
+              <p class="hint" id="lbl-help-hint"></p>
+              <p class="hint" id="lbl-limits"></p>
+              <div class="tools">
+                <button class="tool" id="btn-diagnostics" type="button"></button>
+                <button class="tool" id="btn-report" type="button"></button>
+              </div>
+            </div>
+          </details>
+        </div>
+
+        <div class="sheet-foot">
+          <button class="source" id="btn-source" type="button">
+            <svg class="github" viewBox="0 0 16 16" aria-hidden="true">
+              <path d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82.64-.18 1.32-.27 2-.27.68 0 1.36.09 2 .27 1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A8.013 8.013 0 0016 8c0-4.42-3.58-8-8-8z" />
+            </svg>
+            <span id="version"></span>
+          </button>
+          <button class="text-btn" id="btn-quit" type="button"></button>
+        </div>
+      </section>
+    </div>
+    <div class="star-backdrop" id="star" hidden>
+      <div class="star-card" role="dialog" aria-modal="true" aria-labelledby="star-title">
+        <span class="star-icon">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3.6l2.6 5.3 5.8.8-4.2 4.1 1 5.8L12 16.9l-5.2 2.7 1-5.8-4.2-4.1 5.8-.8z" /></svg>
+        </span>
+        <h2 id="star-title"></h2>
+        <p id="star-text"></p>
+        <button class="star-go" id="btn-star" type="button"></button>
+        <div class="star-row">
+          <button class="star-link" id="btn-star-later" type="button"></button>
+          <button class="star-link" id="btn-star-never" type="button"></button>
+        </div>
+      </div>
+    </div>
+  </body>
+</html>

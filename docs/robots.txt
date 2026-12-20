@@ -1,0 +1,4 @@
+User-agent: *
+Allow: /
+
+Sitemap: https://botnyro-afk.github.io/CryptexaVPN/sitemap.xml
