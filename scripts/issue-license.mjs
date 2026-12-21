@@ -4,13 +4,14 @@
 //   node scripts/issue-license.mjs
 //   node scripts/issue-license.mjs --days 365
 //   node scripts/issue-license.mjs --days 365 --machine f0a179dad895 --id 145645
+//   node scripts/issue-license.mjs --name "Customer Name" --days 365
 //
 // The key is checked offline by the app with a shared secret. The secret is
 // read from CRYPTEXA_LICENSE_SECRET or ~/.tauri/cryptexa-license-hmac.key.
 // Keep it secret: anyone who has it can create Pro licenses.
 
 import { createHmac, randomInt } from "node:crypto"
-import { readFileSync } from "node:fs"
+import { readFileSync, writeFileSync } from "node:fs"
 import { homedir } from "node:os"
 import { join } from "node:path"
 
@@ -88,7 +89,18 @@ if (bits > 0) text += ALPHABET[(buffer << (5 - bits)) & 31]
 
 const key = `CX-${text.match(/.{1,5}/g).join("-")}`
 
-console.log(`\nLicense #${id}`)
+const name = (flag("name") ?? "").trim()
+const ledgerPath = join(homedir(), ".tauri", "cryptexa-licenses.json")
+if (name) {
+  let entries = []
+  try {
+    entries = JSON.parse(readFileSync(ledgerPath, "utf8"))
+  } catch {}
+  entries.push({ id, name, machine: machine || null, expires: expires || null, key, created: Math.floor(Date.now() / 1000) })
+  writeFileSync(ledgerPath, `${JSON.stringify(entries, null, 2)}\n`)
+}
+
+console.log(`\nLicense #${id}${name ? ` (${name})` : ""}`)
 console.log(`  machine: ${machine ? `#${machine}` : "any"}`)
 console.log(`  expires: ${expires ? new Date(expires * 1000).toISOString().slice(0, 10) : "never"}`)
 console.log(`  key (${key.length} chars):\n\n${key}\n`)
